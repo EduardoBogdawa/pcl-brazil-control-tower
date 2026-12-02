@@ -96,10 +96,10 @@ export function cmUpcomingHtml(dashboards) {
   const rows = dashboards.map((d) => ({ d, c: countdownOf(d) })).filter((x) => x.c && x.c.days >= -7).sort((a, b) => {
     if ((a.c.days < 0) !== (b.c.days < 0)) return a.c.days < 0 ? 1 : -1;
     return Math.abs(a.c.days) - Math.abs(b.c.days);
-  }).slice(0, 6);
+  });
   if (!rows.length) return '';
   return '<section class="cm-upcoming" aria-label="' + esc(tr('Próximas alterações de estrutura')) + '"><div class="ov-title"><h3>' + esc(tr('Próximas alterações de estrutura')) + '</h3><small>' + esc(tr('Contagem regressiva das trocas em CM')) + '</small></div><div class="cm-upcoming-list">'
-    + rows.map(({ d, c }, i) => '<button type="button" class="cm-up ' + c.tone + '" data-area="' + esc(CM_CATEGORY) + '" style="--i:' + i + '"><span class="cm-cd-num">' + (c.days > 0 ? c.days : c.days === 0 ? '0' : '✓') + '<small>' + esc(tr(c.days > 0 ? (c.days === 1 ? 'dia' : 'dias') : c.days === 0 ? 'hoje' : 'feito')) + '</small></span><span class="cm-up-txt"><b>' + esc(d.name) + '</b><small>' + esc(c.text) + ' · ' + esc(c.date) + '</small></span></button>').join('')
+    + rows.map(({ d, c }, i) => '<button type="button" class="cm-up ' + c.tone + '" data-area="' + esc(CM_CATEGORY) + '" style="--i:' + Math.min(i, 12) + '"><span class="cm-cd-num">' + (c.days > 0 ? c.days : c.days === 0 ? '0' : '✓') + '<small>' + esc(tr(c.days > 0 ? (c.days === 1 ? 'dia' : 'dias') : c.days === 0 ? 'hoje' : 'feito')) + '</small></span><span class="cm-up-txt"><b>' + esc(d.name) + '</b><small>' + esc(c.text) + ' · ' + esc(c.date) + '</small></span></button>').join('')
     + '</div></section>';
 }
 
