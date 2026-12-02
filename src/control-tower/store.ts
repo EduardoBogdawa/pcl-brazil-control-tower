@@ -290,6 +290,77 @@ export function attachmentUrl(path: string, name: string): string {
   return supabase.storage.from(ATTACHMENT_BUCKET).getPublicUrl(path, { download: name }).data.publicUrl;
 }
 
+export type AnnouncementTone = 'info' | 'warning' | 'critical';
+
+export interface Announcement {
+  id: string;
+  message: string;
+  tone: AnnouncementTone;
+  expires_at: string;
+  created_at: string;
+}
+
+const ANNOUNCEMENT_COLUMNS = 'id, message, tone, expires_at, created_at';
+
+export async function fetchAnnouncements(): Promise<Announcement[]> {
+  const { data, error } = await supabase
+    .from('ct_announcements')
+    .select(ANNOUNCEMENT_COLUMNS)
+    .is('deleted_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Announcement[];
+}
+
+export async function createAnnouncement(input: Pick<Announcement, 'message' | 'tone' | 'expires_at'>): Promise<Announcement> {
+  const { data, error } = await supabase.from('ct_announcements').insert(input).select(ANNOUNCEMENT_COLUMNS).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Aviso não foi publicado.');
+  return data as Announcement;
+}
+
+export async function removeAnnouncement(id: string): Promise<void> {
+  const { error } = await supabase.from('ct_announcements').update(deletedNow()).eq('id', id);
+  if (error) throw error;
+}
+
+export interface LinkHealth {
+  url: string;
+  status: number | null;
+  state: 'ok' | 'down' | 'unreachable';
+  ever_ok: boolean;
+  checked_at: string;
+}
+
+export async function fetchLinkHealth(): Promise<LinkHealth[]> {
+  const { data, error } = await supabase.from('ct_link_health').select('url, status, state, ever_ok, checked_at');
+  if (error) throw error;
+  return (data ?? []) as LinkHealth[];
+}
+
+// The server skips the run when the last check is less than a day old, so calling this on every load is cheap.
+export async function runLinkCheck(): Promise<void> {
+  const { error } = await supabase.functions.invoke('link-health', { method: 'POST' });
+  if (error) throw error;
+}
+
+export interface Rate {
+  code: string;
+  source: string;
+  buy: number;
+  sell: number;
+  date: string;
+  changePct: number | null;
+}
+
+export async function fetchRates(): Promise<Rate[]> {
+  const { data, error } = await supabase.functions.invoke('ptax', { method: 'POST' });
+  if (error) throw error;
+  if (!data || !Array.isArray(data.rates)) throw new Error('Cotações inválidas.');
+  return data.rates as Rate[];
+}
+
 export type TrashKind = 'panel' | 'task' | 'event' | 'category';
 
 export interface TrashItem {

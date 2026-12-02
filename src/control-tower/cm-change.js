@@ -79,24 +79,28 @@ function countdownOf(d) {
   if (days === null) return null;
   const tone = days < 0 ? 'done' : days === 0 ? 'today' : days <= 7 ? 'soon' : days <= 30 ? 'near' : 'far';
   const text = days < 0 ? tr(days === -1 ? 'Troca realizada há {0} dia' : 'Troca realizada há {0} dias', -days)
-    : days === 0 ? tr('A troca é hoje')
-      : tr(days === 1 ? 'resta {0} dia' : 'restam {0} dias', days);
+    : days === 0 ? tr('Vence hoje')
+      : days === 1 ? tr('Vence amanhã') : tr('Vence em {0} dias', days);
   return { days, tone, text, date: dateLabel(cm.changeDate) };
 }
 
 export function cmCountdownHtml(d) {
   const c = countdownOf(d);
-  if (!c) return '';
+  if (!c) return cmOf(d) ? '<div class="cm-countdown nodate" role="status"><span class="cm-cd-num">?</span><span class="cm-cd-txt"><small>' + esc(tr('Alteração de estrutura')) + '</small><b>' + esc(tr('Data da troca não definida')) + '</b></span></div>' : '';
   return '<div class="cm-countdown ' + c.tone + '" role="status"><span class="cm-cd-num">' + (c.days > 0 ? c.days : c.days === 0 ? '0' : '✓') + '</span>'
     + '<span class="cm-cd-txt"><small>' + esc(tr('Alteração de estrutura')) + '</small><b>' + esc(c.text) + '</b></span><span class="cm-cd-date">' + esc(c.date) + '</span></div>';
 }
 
-// Home-page list: upcoming changes first, plus the ones done in the last 7 days so the team sees them go live.
-export function cmUpcomingHtml(dashboards) {
-  const rows = dashboards.map((d) => ({ d, c: countdownOf(d) })).filter((x) => x.c && x.c.days >= -7).sort((a, b) => {
+// Upcoming and recent changes, nearest first; shared by the overview list, the alerts and the TV mode.
+export function cmTimeline(dashboards) {
+  return dashboards.map((d) => ({ d, c: countdownOf(d) })).filter((x) => x.c && x.c.days >= -7).sort((a, b) => {
     if ((a.c.days < 0) !== (b.c.days < 0)) return a.c.days < 0 ? 1 : -1;
     return Math.abs(a.c.days) - Math.abs(b.c.days);
   });
+}
+
+export function cmUpcomingHtml(dashboards) {
+  const rows = cmTimeline(dashboards);
   if (!rows.length) return '';
   return '<section class="cm-upcoming" aria-label="' + esc(tr('Próximas alterações de estrutura')) + '"><div class="ov-title"><h3>' + esc(tr('Próximas alterações de estrutura')) + '</h3><small>' + esc(tr('Contagem regressiva das trocas em CM')) + '</small></div><div class="cm-upcoming-list">'
     + rows.map(({ d, c }, i) => '<button type="button" class="cm-up ' + c.tone + '" data-area="' + esc(CM_CATEGORY) + '" style="--i:' + Math.min(i, 12) + '"><span class="cm-cd-num">' + (c.days > 0 ? c.days : c.days === 0 ? '0' : '✓') + '<small>' + esc(tr(c.days > 0 ? (c.days === 1 ? 'dia' : 'dias') : c.days === 0 ? 'hoje' : 'feito')) + '</small></span><span class="cm-up-txt"><b>' + esc(d.name) + '</b><small>' + esc(c.text) + ' · ' + esc(c.date) + '</small></span></button>').join('')

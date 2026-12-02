@@ -1,0 +1,13 @@
+{
+  "projectId": "72689569",
+  "functions": {
+    "link-health": {
+      "hasChanged": false,
+      "hash": "5fe3a5634b733515c22a4a9321b0d2cebc856c2943defe32a234747ecee885f8"
+    },
+    "ptax": {
+      "hasChanged": false,
+      "hash": "2cc8a59ce7a5f446c979023af8aa5b8ac5bfa513e3dd2fde3fc3d1dd492687c9"
+    }
+  }
+}

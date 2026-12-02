@@ -239,10 +239,13 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 
 /* CM change cards */
 .cm-change-card{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2);overflow:hidden;font-size:12px}
 .cm-countdown,.cm-up{--tone:var(--ok-500);display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border:1px solid color-mix(in srgb,var(--tone) 40%,var(--line));border-radius:var(--r-md);background:linear-gradient(90deg,color-mix(in srgb,var(--tone) 14%,transparent),transparent 70%),var(--surface-2);color:var(--text)}
-.cm-countdown.near,.cm-up.near{--tone:var(--in-500)}
-.cm-countdown.soon,.cm-up.soon{--tone:var(--wa-500)}
+.cm-countdown.near,.cm-up.near{--tone:var(--wa-500)}
+.cm-countdown.soon,.cm-up.soon{--tone:var(--nx-red)}
 .cm-countdown.today,.cm-up.today{--tone:var(--nx-red)}
-.cm-countdown.done,.cm-up.done{--tone:var(--muted)}
+.cm-countdown.done,.cm-up.done,.cm-countdown.nodate{--tone:var(--muted)}
+.cm-countdown.nodate{border-style:dashed}
+.cm-countdown.soon .cm-cd-num,.cm-up.soon .cm-cd-num,.cm-countdown.soon .cm-cd-num small,.cm-up.soon .cm-cd-num small{background:var(--nx-red);color:#fff}
+.cm-countdown.soon .cm-cd-txt b{color:var(--nx-red)}
 .cm-cd-num{display:grid;place-items:center;align-content:center;min-width:48px;height:48px;padding:0 8px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--tone) 22%,var(--surface));color:var(--text);font:600 20px/1 var(--f-mono);font-variant-numeric:tabular-nums}
 .cm-cd-num small{margin-top:2px;color:var(--text-2);font:600 9px/1.2 var(--f-body);letter-spacing:.08em;text-transform:uppercase}
 .cm-cd-txt,.cm-up-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}

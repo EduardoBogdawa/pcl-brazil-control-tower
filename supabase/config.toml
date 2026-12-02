@@ -1,0 +1,5 @@
+[functions.ptax]
+verify_jwt = true
+
+[functions.link-health]
+verify_jwt = true

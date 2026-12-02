@@ -1,4 +1,4 @@
-import { icon, portalIcon } from '@/control-tower/icons.js';
+import { icon } from '@/control-tower/icons.js';
 import { tr, getLang } from '@/control-tower/i18n';
 import { fetchTrash, restoreItem, TRASH_DAYS } from '@/control-tower/store';
 import { todayIso } from '@/control-tower/insights.js';
@@ -145,16 +145,26 @@ export function openTrash(sheet, { onRestored, showToast }) {
   fetchTrash().then((list) => { items = list; draw(); }).catch(() => sheet.setBody('<p class="form-error">' + tr('Não foi possível carregar a lixeira. Verifique a conexão e tente novamente.') + '</p>'));
 }
 
-// --- Presentation mode: full screen slides for a meeting room TV.
+// --- TV mode: full screen slides that rotate on a wall monitor and keep their data fresh.
 const IDLE_MS = 3000;
+const REFRESH_MS = 5 * 60 * 1000;
 
-export function createPresentation({ getSlides, getSeconds, onStart }) {
+// getTicker returns the announcement lines shown in the top bar; onRefresh reloads shared data while the TV is on.
+export function createPresentation({ getSlides, getSeconds, getTicker, onStart, onRefresh }) {
   const root = document.createElement('div');
   root.className = 'present';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', tr('Modo apresentação'));
+  root.setAttribute('aria-label', tr('Modo TV'));
   document.body.appendChild(root);
-  let idx = 0, timer = null, clock = null, idleTimer = null, slides = [], paused = false, wakeLock = null;
+  let idx = 0, timer = null, clock = null, idleTimer = null, refresher = null, slides = [], paused = false, wakeLock = null;
+
+  function drawTicker() {
+    const el = root.querySelector('.present-ticker');
+    if (!el) return;
+    const lines = getTicker ? getTicker() : [];
+    el.hidden = !lines.length;
+    el.innerHTML = lines.length ? icon('bell') + '<span>' + lines.map(esc).join('<i>·</i>') + '</span>' : '';
+  }
 
   // Keeps the TV from dimming while slides rotate; silently skipped where the browser lacks support.
   async function holdScreen() {
@@ -170,6 +180,7 @@ export function createPresentation({ getSlides, getSeconds, onStart }) {
   }
 
   function show() {
+    drawTicker();
     slides = getSlides();
     if (!slides.length) return;
     idx = (idx + slides.length) % slides.length;
@@ -199,7 +210,7 @@ export function createPresentation({ getSlides, getSeconds, onStart }) {
     idleTimer = setTimeout(() => root.classList.add('idle'), IDLE_MS);
   }
   function stop() {
-    clearTimeout(timer); clearInterval(clock); clearTimeout(idleTimer);
+    clearTimeout(timer); clearInterval(clock); clearTimeout(idleTimer); clearInterval(refresher);
     root.classList.remove('on', 'idle', 'paused');
     document.body.classList.remove('presenting');
     if (wakeLock) wakeLock.release().catch(() => {});
@@ -208,6 +219,7 @@ export function createPresentation({ getSlides, getSeconds, onStart }) {
   function start() {
     idx = 0; paused = false;
     root.innerHTML = '<div class="present-top"><img src="/nexteer-logo.png" alt="Nexteer Automotive"><span>PC&amp;L BRAZIL · CONTROL TOWER</span><span class="present-count"></span><span class="present-time"><small class="present-date"></small><b class="present-clock"></b></span></div>'
+      + '<div class="present-ticker" role="status" hidden></div>'
       + '<div class="present-stage" aria-live="polite"></div>'
       + '<div class="present-foot"><div class="present-ctrl">'
       + '<button type="button" class="present-btn" data-present-prev aria-label="' + esc(tr('Anterior')) + '" title="' + esc(tr('Anterior')) + '">' + icon('chevronLeft') + '</button>'
@@ -222,6 +234,7 @@ export function createPresentation({ getSlides, getSeconds, onStart }) {
     if (onStart) onStart();
     syncControls();
     tick(); clock = setInterval(tick, 15000);
+    if (onRefresh) refresher = setInterval(() => Promise.resolve(onRefresh()).catch(() => {}).then(drawTicker), REFRESH_MS);
     wake();
     show();
   }
@@ -248,35 +261,6 @@ export function createPresentation({ getSlides, getSeconds, onStart }) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && root.classList.contains('on')) holdScreen(); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && root.classList.contains('on')) stop(); });
   return { start, stop };
-}
-
-// `holidays` is null while loading or when the calendar is unreachable; that slide is then left out.
-export function presentSlides(s, { stats, dashboards, categoryLabel, timeLabel, holidays }) {
-  const big = (cls, ico, v, l, sub) => '<div class="present-big ' + cls + '"><span class="present-big-ico">' + icon(ico) + '</span><b>' + v + '</b><span>' + esc(l) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
-  const list = (rows, empty) => rows.length ? '<ul class="present-list">' + rows.map((r, i) => r.replace('<li', '<li style="--i:' + i + '"')).join('') + '</ul>' : '<p class="present-empty">' + esc(empty) + '</p>';
-  const byId = new Map(dashboards.map((d) => [d.id, d]));
-  const date = new Date().toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: 'long' });
-  const readyPct = s.panels ? Math.round((s.ready / s.panels) * 100) : 0;
-  const n = (v) => Number(v).toLocaleString(locale());
-  const top = stats.map((x) => ({ x, d: byId.get(x.panel_id) })).filter((r) => r.d).slice(0, 6);
-  const slides = [
-    { kicker: date, title: tr('Indicadores da central'), body: '<div class="present-grid">'
-      + big('b-ready', 'activity', n(s.ready), tr('painéis prontos'), tr('{0}% com link configurado', readyPct))
-      + big('b-tasks', 'checkSquare', n(s.todayTasks.length), tr('atividades hoje'), tr('Rotina da equipe'))
-      + big('b-today', 'calendar', n(s.eventsToday.length), tr('eventos hoje'), tr('Agenda compartilhada'))
-      + big('b-week', 'clock', n(s.eventsWeek.length), tr('eventos em 7 dias'), tr('Próxima semana'))
-      + '</div>' },
-    { kicker: tr('Agenda'), title: tr('Próximos eventos'), body: list(s.eventsWeek.slice(0, 6).map(({ ev, offset }) => '<li><span class="present-when">' + esc(offset === 0 ? tr('Hoje') : offset === 1 ? tr('Amanhã') : tr('Em {0} dias', offset)) + '</span><b>' + esc(ev.title) + '</b><small>' + esc(timeLabel(ev)) + '</small></li>'), tr('Nenhum evento nos próximos 7 dias.')) },
-    { kicker: tr('Rotina'), title: tr('Atividades de hoje'), body: list(s.todayTasks.slice(0, 6).map((t) => '<li><span class="present-when">' + esc(t.owner) + '</span><b>' + esc(t.name) + '</b><small>' + esc(tr(t.period)) + '</small></li>'), tr('Nenhuma atividade programada para hoje.')) },
-  ];
-  if (Array.isArray(holidays)) {
-    slides.push({ kicker: tr('Plantas e parceiros'), title: tr('Feriados nos próximos 30 dias'), body: list(holidays.slice(0, 6).map((h) => '<li class="' + h.state + '"><span class="present-cc">' + esc(h.cc) + '</span><b>' + esc(h.name) + '</b><small>' + esc(h.country) + ' · ' + esc(h.range) + (h.estimated ? ' · ' + esc(tr('período estimado')) : '') + '</small><span class="present-tag">' + esc(h.when) + '</span></li>'), tr('Nenhum feriado nas plantas nos próximos 30 dias.')) });
-  }
-  if (s.fresh.length) {
-    slides.push({ kicker: tr('Novidades'), title: tr('Adicionados nesta semana'), body: list(s.fresh.slice(0, 6).map((d) => '<li>' + portalIcon(d) + '<b>' + esc(d.name) + '</b><small>' + esc(categoryLabel(d.category)) + '</small></li>'), '') });
-  }
-  slides.push({ kicker: tr('Equipe'), title: tr('Mais acessados'), body: list(top.map(({ x, d }, i) => '<li><span class="present-when">' + String(i + 1).padStart(2, '0') + '</span>' + portalIcon(d) + '<b>' + esc(d.name) + '</b><small>' + esc(categoryLabel(d.category)) + '</small><span class="present-tag">' + esc(n(x.open_count)) + ' ' + esc(tr(x.open_count === 1 ? 'acesso' : 'acessos')) + '</span></li>'), tr('O ranking aparece assim que a equipe começar a abrir os painéis.')) });
-  return slides;
 }
 
 // --- Daily splash: once per day per browser, skippable, never blocks work.

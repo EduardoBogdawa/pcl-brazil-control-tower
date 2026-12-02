@@ -1,0 +1,87 @@
+/* ---------- Team announcements banner ---------- */
+.ann-stack{display:flex;flex-direction:column;gap:8px}
+.ann-stack:not(:empty){margin-bottom:16px}
+.ann{--tone:var(--in-500);display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--tone) 38%,transparent);border-left:4px solid var(--tone);border-radius:var(--r-md);background:color-mix(in srgb,var(--tone) 9%,var(--surface));color:var(--text);animation:ann-in .4s var(--ease) both}
+.ann-warning{--tone:var(--wa-500)}
+.ann-critical{--tone:var(--nx-red)}
+.ann-critical .ann-ico{animation:ann-pulse 1.8s ease-in-out infinite}
+.ann-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--tone);color:#fff}
+.ann-ico svg{width:16px;height:16px}
+.ann p{flex:1;min-width:0;margin:0;font-size:14px;font-weight:600;line-height:1.5}
+.ann>small{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.ann-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.ann-x:hover{background:var(--surface-3);color:var(--text)}
+.ann-x:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.ann-x svg{width:16px;height:16px}
+@keyframes ann-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes ann-pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--tone) 22%,transparent)}}
+.ann-form textarea{min-height:88px;resize:vertical}
+.ann-sub{margin:24px 0 12px;color:var(--text-2);font:600 12px/1.2 var(--f-body);letter-spacing:.12em;text-transform:uppercase}
+.ann-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ann-list .ann p small{display:block;margin-top:4px;color:var(--muted);font-size:12px;font-weight:400}
+@media (max-width:640px){.ann{flex-wrap:wrap}.ann>small{order:3;width:100%;padding-left:44px}}
+
+/* ---------- Exchange rates strip (Comex) ---------- */
+.fx-strip{grid-column:1/-1;padding:16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);animation:rise .4s var(--ease) both}
+.fx-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.fx-head span{display:inline-flex;align-items:center;gap:8px;color:var(--text);font:600 14px/1.2 var(--f-display)}
+.fx-head span svg{width:16px;height:16px;color:var(--cx,var(--ac-500))}
+.fx-head small{color:var(--muted);font-size:12px}
+.fx-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fx-card{--tone:var(--muted);padding:16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2);transition:transform .2s var(--ease),border-color .2s}
+.fx-card:hover{transform:translateY(-2px);border-color:var(--line-2)}
+.fx-card.up,.present-fx-card.up{--tone:var(--ok-500)}
+.fx-card.down,.present-fx-card.down{--tone:var(--er-500)}
+.fx-top{display:flex;align-items:baseline;gap:8px}
+.fx-code{color:var(--text);font:600 13px/1 var(--f-mono);letter-spacing:.08em}
+.fx-top small{color:var(--muted);font-size:12px}
+.fx-card>b{display:block;margin:8px 0;color:var(--text);font:600 24px/1.2 var(--f-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fx-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fx-foot small{color:var(--muted);font-size:11px}
+.fx-ch{padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--tone) 14%,transparent);color:var(--tone);font:600 12px/1 var(--f-body);font-variant-numeric:tabular-nums}
+.fx-msg{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:13px}
+@media (max-width:720px){.fx-grid{grid-template-columns:1fr}}
+
+/* ---------- Broken link alert on cards ---------- */
+.link-alert{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border:1px solid color-mix(in srgb,var(--er-500) 40%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--er-500) 10%,var(--surface));color:var(--text)}
+.link-alert svg{flex:none;width:16px;height:16px;color:var(--er-500)}
+.link-alert span{display:flex;flex-direction:column;min-width:0}
+.link-alert b{font-size:13px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-alert small{color:var(--muted);font-size:11px}
+
+/* ---------- TV mode additions ---------- */
+.present-ticker{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 16px;border:1px solid rgba(245,158,11,.35);border-radius:var(--r-md);background:rgba(245,158,11,.1);color:#FDE68A;font-size:16px;font-weight:600;overflow:hidden;white-space:nowrap}
+.present-ticker[hidden]{display:none}
+.present-ticker svg{flex:none;width:18px;height:18px;color:#FBBF24}
+.present-ticker span{overflow:hidden;text-overflow:ellipsis}
+.present-ticker i{margin:0 12px;color:#B45309;font-style:normal}
+.present-big.b-ok{--tone:#22C55E}.present-big.b-alert{--tone:#E4002B}
+.present-big.b-alert .present-big-ico{animation:ann-pulse 1.8s ease-in-out infinite}
+.present-ann{display:grid;gap:16px}
+.present-ann-item{--tone:#3B82F6;display:flex;align-items:center;gap:24px;padding:32px;border:1px solid color-mix(in srgb,var(--tone) 40%,transparent);border-left:8px solid var(--tone);border-radius:24px;background:color-mix(in srgb,var(--tone) 12%,transparent);animation:slide-in .5s var(--ease) both;animation-delay:calc(var(--i,0) * 90ms)}
+.present-ann-item.warning{--tone:#F59E0B}.present-ann-item.critical{--tone:#E4002B}
+.present-ann-item svg{flex:none;width:40px;height:40px;color:var(--tone)}
+.present-ann-item p{margin:0;color:#EEF2F6;font:600 clamp(24px,3vw,40px)/1.2 var(--f-display);letter-spacing:-.02em}
+.present-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.present-fx-card{--tone:#8693A2;padding:32px;border:1px solid rgba(255,255,255,.1);border-radius:24px;background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 12%,transparent),rgba(255,255,255,.03) 60%);animation:slide-in .5s var(--ease) both}
+.present-fx-card:nth-child(2){animation-delay:.08s}.present-fx-card:nth-child(3){animation-delay:.16s}
+.present-fx-card .fx-code{color:#EEF2F6;font-size:18px}
+.present-fx-card .fx-top small,.present-fx-card .fx-foot small{color:#8693A2;font-size:14px}
+.present-fx-card>b{display:block;margin:16px 0;color:#EEF2F6;font:600 clamp(40px,5vw,72px)/1 var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.present-fx-card .fx-ch{font-size:16px;padding:6px 12px}
+.present-note{margin:24px 0 0;color:#8693A2;font-size:14px}
+.tl-track{position:relative;height:72px;margin-bottom:24px}
+.tl-line{position:absolute;left:0;right:0;top:24px;height:4px;border-radius:2px;background:rgba(255,255,255,.1)}
+.tl-week{position:absolute;left:0;top:24px;width:calc(7 / 60 * 100%);height:4px;border-radius:2px;background:linear-gradient(90deg,#E4002B,#F59E0B)}
+.tl-mark{position:absolute;top:16px;left:var(--x);width:20px;height:20px;margin-left:-10px;border:3px solid #05070A;border-radius:50%;background:#3B82F6;animation:slide-in .5s var(--ease) both;animation-delay:calc(var(--i,0) * 60ms)}
+.tl-mark.near{background:#F59E0B}.tl-mark.soon,.tl-mark.today{background:#E4002B;box-shadow:0 0 0 6px rgba(228,0,43,.25)}
+.tl-ticks span{position:absolute;top:48px;left:var(--x);transform:translateX(-50%);color:#8693A2;font:600 12px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.tl-ticks span:first-child{transform:none}.tl-ticks span:last-child{transform:translateX(-100%)}
+.present-days{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:56px;border-radius:var(--r-md);background:rgba(59,130,246,.16);color:#EEF2F6;font:600 24px/1 var(--f-display);font-variant-numeric:tabular-nums}
+.present-days small{margin-top:4px;color:#B9C3CE;font:600 11px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.tl-row.near .present-days{background:rgba(245,158,11,.2)}
+.tl-row.soon .present-days,.tl-row.today .present-days{background:#E4002B}
+.tl-row.soon,.tl-row.today{border-left:4px solid #E4002B}
+.tl-row.done{opacity:.6}
+.tl-row.done .present-days{background:rgba(34,197,94,.18)}
+@media (max-width:900px){.present-fx{grid-template-columns:1fr}.present-fx-card{padding:20px}}

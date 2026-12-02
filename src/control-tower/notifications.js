@@ -19,10 +19,16 @@ function minutesOf(t) {
 }
 
 // Builds alert entries from what the overview already knows: no extra requests are made here.
-export function buildAlerts(s, { timeLabel, calendarCategory, taskCategory }) {
+const ANN_TONE = { critical: 'hot', warning: 'warn', info: 'info' };
+
+// cmSoon rows are {d, c} from cmTimeline; broken rows are {d, links} from link health.
+export function buildAlerts(s, { timeLabel, calendarCategory, taskCategory, cmCategory, announcements = [], cmSoon = [], broken = [] }) {
   const today = todayIso();
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const out = [];
+  announcements.forEach((a) => out.push({ id: 'ann:' + a.id, tone: ANN_TONE[a.tone] || 'info', ico: 'bell', title: a.message, detail: tr('Aviso do time') }));
+  cmSoon.forEach(({ d, c }) => out.push({ id: 'cm:' + d.id + ':' + c.date, tone: c.days <= 2 ? 'hot' : 'warn', ico: 'repeat', title: d.name, detail: c.text + ' · ' + c.date, go: cmCategory }));
+  broken.forEach(({ d, links }) => out.push({ id: 'link:' + d.id + ':' + today, tone: 'warn', ico: 'alert', title: tr('Link fora do ar: {0}', d.name), detail: links.map((l) => l.name).join(' · '), panel: d.id }));
   s.eventsWeek.filter((x) => x.offset <= 1).forEach(({ ev, day, offset }) => {
     const start = minutesOf(ev.start_time);
     if (offset === 0 && start !== null && start + 60 < nowMin) return;

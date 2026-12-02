@@ -78,7 +78,7 @@ export function createPreferences({ getCategories, onChange }) {
       + '</section>'
       + '<section><h3>' + tr('Navegação') + '</h3>'
       + '<label class="pref-row"><span><b>' + tr('Tela inicial') + '</b><small>' + tr('O que abre quando você entra no painel') + '</small></span><select name="start">' + startOpts + '</select></label>'
-      + '<div class="pref-row"><span><b>' + tr('Modo apresentação') + '</b><small>' + tr('Tempo de cada tela') + '</small></span>' + seg('presentSeconds', prefs.presentSeconds, [[8, '8 s'], [12, '12 s'], [20, '20 s']]) + '</div>'
+      + '<div class="pref-row"><span><b>' + tr('Modo TV') + '</b><small>' + tr('Tempo de cada tela') + '</small></span>' + seg('presentSeconds', prefs.presentSeconds, [[8, '8 s'], [12, '12 s'], [20, '20 s']]) + '</div>'
       + '</section>'
       + '<section><h3>' + tr('Blocos da visão geral') + '</h3><div class="pref-blocks">'
       + toggle('b_kpi', prefs.blocks.kpi, 'Indicadores')
