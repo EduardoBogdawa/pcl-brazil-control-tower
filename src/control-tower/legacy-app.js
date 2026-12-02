@@ -125,9 +125,9 @@ function saveCache(){try{localStorage.setItem(CACHE_KEY,JSON.stringify({categori
 function readCache(){try{var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');return c&&Array.isArray(c.categories)&&Array.isArray(c.dashboards)&&Array.isArray(c.tasks)&&c.categories.length?c:null;}catch(e){return null;}}
 function openPanel(d){pushRecent(d.id);if(d.links&&d.links.length)openLinks(d.id);else if(safeUrl(d.url))window.open(safeUrl(d.url),'_blank','noopener');else openForm(d.id);}
 function goTo(n){setView(n);bulkMode=false;bulkSel.clear();try{localStorage.setItem('ct-last-area',n);}catch(e){}document.getElementById('search').value='';syncNav();render();}
-function currentTheme(){var r=document.documentElement;return r.getAttribute('data-palette')==='nexteer'?'nexteer':r.getAttribute('data-theme')==='light'?'light':'dark';}
-function setTheme(t){var r=document.documentElement;r.setAttribute('data-theme',t==='dark'?'dark':'light');if(t==='nexteer')r.setAttribute('data-palette','nexteer');else r.removeAttribute('data-palette');try{localStorage.setItem('ct-theme',t);}catch(e){}}
-function toggleTheme(){var c=currentTheme();setTheme(c==='dark'?'light':c==='light'?'nexteer':'dark');}
+function currentTheme(){var r=document.documentElement;return r.getAttribute('data-palette')==='nexteer'?'nexteer':r.getAttribute('data-theme')==='dark'?'dark':'light';}
+function setTheme(t,save){var r=document.documentElement;r.setAttribute('data-theme',t==='dark'?'dark':'light');if(t==='nexteer')r.setAttribute('data-palette','nexteer');else r.removeAttribute('data-palette');if(save){try{localStorage.setItem('ct-theme-choice',t);}catch(e){}}}
+function toggleTheme(){var c=currentTheme();setTheme(c==='dark'?'light':c==='light'?'nexteer':'dark',true);}
 // Parent categories split into tabs; the home tab shows the parent's own panels (plus the task board for PC&L Advanced).
 var TASK_CATEGORY='PC&L Advanced',GROUPS={'PC&L Advanced':{subs:['CM','CPI','ECR'],home:'rotina',homeIcon:icon('calendar'),homeTitle:'Rotina operacional',homeDesc:'Atividades semanais e mensais',head:'FRENTES DO PC&L ADVANCED',hint:'Escolha uma frente para ver a rotina ou os painéis dela',chip:'Rotina'},'Agentes':{subs:['IA','Prompt'],home:'agentes',homeIcon:categoryIcon('Agentes'),homeTitle:'Agentes',homeDesc:'Assistentes inteligentes e automações',head:'FRENTES DE AGENTES & IA',hint:'Escolha uma frente para ver os painéis dela',chip:'Agentes'}},advTab='rotina';
 function groupOf(n){for(var p in GROUPS){if(GROUPS[p].subs.indexOf(n)>-1&&categories.some(function(c){return c.name===n;}))return p;}return null;}
@@ -322,7 +322,7 @@ function render(){Array.prototype.forEach.call(nav.querySelectorAll('button[data
   return e;}
  var palette=createCommandPalette(paletteEntries);
  document.getElementById('paletteBtn').onclick=function(){palette.open();};
- bindMenu(document.getElementById('themeBtn'),[['light','sun','Claro','Fundo claro'],['dark','moon','Escuro','Fundo escuro'],['nexteer','palette','Padrão','Paleta padrão Nexteer']],function(t){prefs.disableAutoTheme();setTheme(t);},function(k){return k===currentTheme();});
+ bindMenu(document.getElementById('themeBtn'),[['light','sun','Claro','Fundo claro'],['dark','moon','Escuro','Fundo escuro'],['nexteer','palette','Padrão','Paleta padrão Nexteer']],function(t){prefs.disableAutoTheme();setTheme(t,true);},function(k){return k===currentTheme();});
  setTheme(prefs.get().autoTheme?autoThemeNow():currentTheme());
  setInterval(function(){if(prefs.get().autoTheme&&currentTheme()!==autoThemeNow())setTheme(autoThemeNow());},300000);
  sheet=createSheet();

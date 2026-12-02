@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/nexteer-logo.png" />
@@ -14,9 +14,9 @@
     <script>
       // Applied before first paint so the saved theme never flashes the wrong colors.
       try {
-        var t = localStorage.getItem('ct-theme');
-        // The Nexteer palette is layered on top of the light theme.
-        if (t === 'light' || t === 'nexteer') document.documentElement.dataset.theme = 'light';
+        // Only an explicit choice is stored; light is the default. The Nexteer palette sits on top of light.
+        var t = localStorage.getItem('ct-theme-choice');
+        if (t === 'dark') document.documentElement.dataset.theme = 'dark';
         if (t === 'nexteer') document.documentElement.dataset.palette = 'nexteer';
       } catch (e) {}
     </script>
