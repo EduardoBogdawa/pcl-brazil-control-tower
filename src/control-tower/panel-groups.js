@@ -23,6 +23,14 @@ const GROUPED = {
       { id: 'outros', title: 'Outros recursos', hint: 'Demais relatórios e ferramentas do PCP', glyph: 'link' },
     ],
   },
+  Fretes: {
+    field: 'freteGroup', fallback: 'outros', label: 'Seção em Fretes', allowCustom: true,
+    groups: [
+      { id: 'planilhas', title: 'Planilhas e controles', hint: 'Base de fretes, tabelas por rota e acompanhamento de custos', glyph: 'sheet' },
+      { id: 'transportadoras', title: 'Transportadoras e rastreio', hint: 'Contatos e portais de rastreamento de cada transportadora', glyph: 'truck' },
+      { id: 'outros', title: 'Outros recursos', hint: 'Demais acessos e referências de transporte', glyph: 'link' },
+    ],
+  },
   'Acessos e Links': {
     field: 'accessGroup', fallback: 'operacional', label: 'Classificação',
     groups: [

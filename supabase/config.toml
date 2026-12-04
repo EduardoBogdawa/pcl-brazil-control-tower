@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.link-health]
 verify_jwt = true
+
+[functions.diesel-anp]
+verify_jwt = true

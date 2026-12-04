@@ -361,6 +361,27 @@ export async function fetchRates(): Promise<Rate[]> {
   return data.rates as Rate[];
 }
 
+export interface DieselPrice {
+  scope: string;
+  product: string;
+  price: number;
+  stations: number;
+  prev: number | null;
+  changePct: number | null;
+}
+
+export interface DieselWeek {
+  week: { start: string; end: string };
+  items: DieselPrice[];
+}
+
+export async function fetchDiesel(): Promise<DieselWeek> {
+  const { data, error } = await supabase.functions.invoke('diesel-anp', { method: 'POST' });
+  if (error) throw error;
+  if (!data || !Array.isArray(data.items) || !data.week) throw new Error('Preço do diesel inválido.');
+  return { week: data.week, items: data.items as DieselPrice[] };
+}
+
 export type TrashKind = 'panel' | 'task' | 'event' | 'category';
 
 export interface TrashItem {

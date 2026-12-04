@@ -8,6 +8,10 @@
     "ptax": {
       "hasChanged": false,
       "hash": "2cc8a59ce7a5f446c979023af8aa5b8ac5bfa513e3dd2fde3fc3d1dd492687c9"
+    },
+    "diesel-anp": {
+      "hasChanged": false,
+      "hash": "59400141e12c0a6a969ed1124efccd874ab6d83a8d6533ad02a4275ba09432f1"
     }
   }
 }

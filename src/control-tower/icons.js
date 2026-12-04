@@ -48,6 +48,8 @@ const PATHS = {
   sheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6M8 13h8M8 17h8M10 9H8"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   move: '<path d="M5 9 2 12l3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',
+  truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  cube: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
 };
 
 export function icon(name, cls) {
@@ -73,11 +75,12 @@ const GLYPHS = {
   rocket: '<path class="fl" d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><circle cx="16" cy="8" r="1.6"/>',
   pcp: '<rect class="fl" x="2.5" y="2.5" width="19" height="19" rx="6"/><path d="M7 8h6M10 12h7M7 16h4"/><path d="M15 14.5 17 16l-2 1.5"/>',
   layers: '<path class="fl" d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
+  truck: '<path class="fl" d="M14 8h3.5l3.5 4.4V17h-7z"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
 };
 
 const CATEGORY_GLYPHS = {
   'Acessos e Links': 'link', Agentes: 'bot', 'Best Practice': 'award', 'BOM Audit': 'tree', CM: 'swap',
-  CPI: 'trend', ECR: 'delta', Comex: 'globe', PCP: 'pcp', 'Instrução': 'book', 'Packaging/SPI': 'cube', 'PC&L Advanced': 'rocket', IA: 'ai',
+  CPI: 'trend', ECR: 'delta', Comex: 'globe', Fretes: 'truck', PCP: 'pcp', 'Instrução': 'book', 'Packaging/SPI': 'cube', 'PC&L Advanced': 'rocket', IA: 'ai',
   Prompt: 'prompt', Workshops: 'users', Todos: 'home', 'Calendário': 'calendar',
 };
 
@@ -90,7 +93,7 @@ export function categoryIcon(name) {
 const CATEGORY_TINTS = {
   'Acessos e Links': '#3B82F6', Calendário: '#0EA5E9', IA: '#06B6D4', Agentes: '#14B8A6', 'Packaging/SPI': '#10B981',
   CPI: '#16A34A', Workshops: '#65A30D', 'Best Practice': '#CA8A04', 'BOM Audit': '#D97706', ECR: '#F97316',
-  'Instrução': '#C2410C', CM: '#EC4899', Comex: '#0D9488', PCP: '#2563EB', 'PC&L Advanced': '#E4002B', Prompt: '#64748B',
+  'Instrução': '#C2410C', CM: '#EC4899', Comex: '#0D9488', Fretes: '#F59E0B', PCP: '#2563EB', 'PC&L Advanced': '#E4002B', Prompt: '#64748B',
 };
 const TINT_FALLBACK = ['#3B82F6', '#14B8A6', '#22C55E', '#F59E0B', '#0EA5E9', '#F97316', '#10B981', '#64748B'];
 

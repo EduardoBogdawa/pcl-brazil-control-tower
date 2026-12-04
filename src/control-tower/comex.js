@@ -180,6 +180,7 @@ export function contactsOf(d) {
 }
 
 export function supportsContacts(d) {
+  if (d.category === 'Fretes') return d.freteGroup === 'transportadoras';
   return d.category === COMEX_CATEGORY && d.comexGroup !== 'ferramentas';
 }
 
@@ -209,7 +210,8 @@ function syncContactsAdd() {
 }
 
 export function syncContactsField() {
-  const enabled = supportsContacts({ category: document.getElementById('category').value, comexGroup: document.getElementById('panelGroup').value });
+  const group = document.getElementById('panelGroup').value;
+  const enabled = supportsContacts({ category: document.getElementById('category').value, comexGroup: group, freteGroup: group });
   document.getElementById('contactsField').hidden = !enabled;
   document.querySelectorAll('#contactsList input').forEach((input) => { input.disabled = !enabled; });
 }
