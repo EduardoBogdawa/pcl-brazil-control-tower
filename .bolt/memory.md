@@ -15,21 +15,30 @@
 - **Panel cards** organized by area; each area has an accent color used for badges/highlights.
 - **Status badges** on card face: attachments and instruction badges (book icon; "Instrução", or "Conhecimento" for CM panels). Combined display e.g. "Instrução · 2 anexos"; no badge when neither exists. Clickable badge opens the instruction directly.
 - Panel settings via gear icon; category cards may include action buttons (e.g. "abrir planilha") and validity labels like "vence em X dias" (existing CM pattern).
+- **Fretes area**: amber accent, truck icon; sections organized like Comex ("Planilhas e controles" etc.); support/glossary blocks open collapsed so the top card is visible first.
 
 ## Decisions, constraints & rationale
 
 - **Category naming standardized in Portuguese**, translated in English mode:
-  - Boas Práticas (Best Practices), Embalagens / SPI (Packaging / SPI), Auditoria de BOM (BOM Audit), Agentes e IA (Agents & AI), Comex (Foreign Trade).
-  - Kept as-is (global terms): Workshops, Prompts, PC&L Advanced, acronyms (PCP, CM, ECR, CPI, SPI).
+  - Boas Práticas (Best Practices), Embalagens / SPI (Packaging / SPI), Auditoria de BOM (BOM Audit), Agentes e IA (Agents & AI), Fretes (Freight).
+  - Kept as-is in both languages: Workshops, Prompts, PC&L Advanced, **Comex**, acronyms (PCP, CM, ECR, CPI, SPI).
 - Document names in English (e.g. "Best practices - Brazil 2024") stay untranslated — treated as global file names.
 - Search also matches old category names (e.g. "Best Practice").
-- Tracking new **Fretes** category; candidate content (not yet built): SharePoint freight registration sheet as main card, extra-freight KPIs (volume/cost, reasons, affected plants), shared Comex freight quotations, diesel price (weekly ANP), carrier contacts/tracking portals (reuse Comex carrier feature), freight contracts/tables with expiry labels, how-to instructions (requesting extra freight, approvals, registration), cubed-weight calculator, SP truck rotation/holiday route restrictions.
-- Freight quotations intentionally shown in both Comex and Fretes (international freight quoted in USD).
 - All CM panels get a default orientation text, so they always show the "Conhecimento" badge.
+- Freight quotations intentionally appear in both Comex and Fretes (international freight quoted in USD).
+- **Fretes implemented** (user-requested items 3, 4, 5, 8, 9):
+  - "Base de Fretes" SharePoint Excel card (user configures the link via "Configurar link"); "Adicionar planilha" button.
+  - Currency quotes (dólar, euro, yuan) at top, mirroring Comex.
+  - **Diesel ANP (4)**: weekly average S10/S500 prices for Brazil, RJ, SP with week-over-week variation. Fetched server-side (ANP site requires browser-like headers; scrape includes national + state spreadsheets). Graceful "indisponível" fallback if ANP page format changes.
+  - **Transportadoras (5)**: add carrier with contact (email/phone) + tracking portal link; card button becomes "Abrir rastreio".
+  - **Peso cubado (8)**: calculator for road, air, courier, sea modes; shows volume, cubed weight, chargeable weight, voluminous vs dense verdict.
+  - **Rodízio SP (9)**: live restriction status for centro expandido, plate-ending lookup, main restricted roads, upcoming holidays with PRF notice. Rules hardcoded from current cityhall norms; screen links to CET site for verification.
+  - Extras: freight glossary (CT-e, GRIS, TDE, lotação/fracionado…); diesel-variation impact estimate on road freight (assumes diesel ≈ 35% of cost, labeled approximate).
 - Extra UI/icon packages only if explicitly requested; verify builds via compile plus preview.
 
 ## Open questions & assumptions
 
-- User must confirm which Fretes items to build and provide the SharePoint sheet link (reading it directly requires TI authorization for Microsoft account access).
+- User must paste the actual SharePoint Excel link into the Base de Fretes card (direct programmatic access would require TI/Microsoft authorization).
 - Unresolved: does the ECR category description ("Fretes, comparativos e histórico de ECRs") mean its freight panels should move to Fretes?
-- Verify all area accent colors fully mapped from source HTML; pending visual check of instruction badge rendering.
+- SP rodízio rules are manually maintained, not a live feed — may need periodic updates.
+- Visual check of Fretes screen and instruction badge rendering still pending; verify all area accent colors fully mapped from source HTML.
