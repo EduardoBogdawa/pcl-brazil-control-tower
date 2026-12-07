@@ -16,6 +16,7 @@
 - **Status badges** on card face: attachments and instruction badges (book icon; "Instrução", or "Conhecimento" for CM panels). Combined display e.g. "Instrução · 2 anexos"; no badge when neither exists. Clickable badge opens the instruction directly.
 - Panel settings via gear icon; category cards may include action buttons (e.g. "abrir planilha") and validity labels like "vence em X dias" (existing CM pattern).
 - **Fretes area**: amber accent, truck icon; sections organized like Comex ("Planilhas e controles" etc.); support/glossary blocks open collapsed so the top card is visible first.
+- **Usage ranking display**: individual report entries show the panel name underneath, e.g. "Inventory EMEASA – Power BI".
 
 ## Decisions, constraints & rationale
 
@@ -26,6 +27,9 @@
 - Search also matches old category names (e.g. "Best Practice").
 - All CM panels get a default orientation text, so they always show the "Conhecimento" badge.
 - Freight quotations intentionally appear in both Comex and Fretes (international freight quoted in USD).
+- **Usage tracking (revised)**: after an earlier change had removed Power BI and PC&L Advanced from usage, user asked to restore prior behavior — panels count every open again (including opens via search/ranking). Historic counts preserved (Power BI 37, PC&L Advanced 10).
+  - From that point on, **each individual report also gets its own separate open count** (e.g. per Power BI report), shown in ranking with the panel name underneath.
+  - Aggregates (total opens, monthly chart, share by category, "Painéis em uso" percentage) count **panels only**, so a report open isn't double-counted.
 - **Fretes implemented** (user-requested items 3, 4, 5, 8, 9):
   - "Base de Fretes" SharePoint Excel card (user configures the link via "Configurar link"); "Adicionar planilha" button.
   - Currency quotes (dólar, euro, yuan) at top, mirroring Comex.
@@ -41,4 +45,4 @@
 - User must paste the actual SharePoint Excel link into the Base de Fretes card (direct programmatic access would require TI/Microsoft authorization).
 - Unresolved: does the ECR category description ("Fretes, comparativos e histórico de ECRs") mean its freight panels should move to Fretes?
 - SP rodízio rules are manually maintained, not a live feed — may need periodic updates.
-- Visual check of Fretes screen and instruction badge rendering still pending; verify all area accent colors fully mapped from source HTML.
+- Visual check of Fretes screen, instruction badge rendering, and the usage screen after the counting fix still pending; verify all area accent colors fully mapped from source HTML.
