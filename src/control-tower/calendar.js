@@ -4,7 +4,9 @@ import { fetchEvents, saveEvent, deleteEvent } from '@/control-tower/store';
 
 export const CALENDAR_CATEGORY = 'Calendário';
 
-const VACATION_FILE = {
+export const VACATION_USAGE_ID = 'cal-ferias';
+
+export const VACATION_FILE = {
   name: 'Férias_PC&L.xlsx',
   url: 'https://nexteerautomotive.sharepoint.com/:x:/r/sites/PCLBrazil/_layouts/15/Doc.aspx?sourcedoc=%7BCC231491-D902-4DEB-96E8-99E9231F3350%7D&file=F%C3%A9rias_PC%26L.xlsx&action=default&mobileredirect=true&wdwpf=doclib-c',
 };
@@ -39,7 +41,7 @@ function byTime(a, b) {
   return (a.start_time || '').localeCompare(b.start_time || '') || a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' });
 }
 
-export function createCalendar({ esc, showToast, confirmAction, onChange, openAgenda }) {
+export function createCalendar({ esc, showToast, confirmAction, onChange, openAgenda, onOpenFile }) {
   let events = null;
   let loadFailed = false;
   let loading = false;
@@ -103,7 +105,7 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     const body = portalIcon({ name: f.name, url: f.name }) + '<span class="cal-file-txt"><b>' + tr('Calendário de férias') + '</b><small>' + esc(f.name) + ' · SharePoint</small></span>';
     const agenda = '<button type="button" class="cal-file cal-agenda" data-cal="agenda"><span class="cal-agenda-ico">' + icon('list') + '</span><span class="cal-file-txt"><b>' + tr('Agenda semanal') + '</b><small>PC&L Team · ' + tr('seg a dom') + '</small></span><span class="cal-file-go">' + tr('Abrir agenda') + icon('arrow') + '</span></button>';
     const vacation = f.url
-      ? '<a class="cal-file" href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">' + body + '<span class="cal-file-go">' + tr('Abrir planilha') + icon('external') + '</span></a>'
+      ? '<a class="cal-file" data-cal-file href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">' + body + '<span class="cal-file-go">' + tr('Abrir planilha') + icon('external') + '</span></a>'
       : '<span class="cal-file off" aria-disabled="true">' + body + '<em>' + tr('Link pendente') + '</em></span>';
     return '<div class="cal-links">' + vacation + agenda + '</div>';
   }
@@ -170,6 +172,7 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
         render();
       };
     });
+    host.querySelectorAll('[data-cal-file]').forEach((a) => { a.onclick = () => onOpenFile(VACATION_USAGE_ID); });
     host.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.getAttribute('data-mode'); render(); }; });
     host.querySelectorAll('[data-month]').forEach((b) => { b.onclick = () => { cursor = new Date(cursor.getFullYear(), +b.getAttribute('data-month'), 1); mode = 'month'; render(); }; });
     host.querySelectorAll('[data-yday]').forEach((b) => {
