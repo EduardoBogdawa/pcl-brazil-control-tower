@@ -69,7 +69,7 @@ function rankingHtml(rows, max) {
   if (!rows.length) return '<div class="us-empty">' + icon('trend') + '<span>' + tr('Nenhum painel foi aberto neste período.') + '</span></div>';
   return '<ol class="us-rank">' + rows.map(({ d, cur, prev }, i) => '<li style="--accent:' + categoryTint(d.category) + ';--w:' + Math.max(6, Math.round((cur / max) * 100)) + '%;--i:' + i + '"><button type="button" data-usage-open="' + esc(d.id) + '">'
     + '<span class="us-pos">' + String(i + 1).padStart(2, '0') + '</span>' + portalIcon(d)
-    + '<span class="us-txt"><b>' + esc(d.name) + '</b><span class="us-bar" aria-hidden="true"><i></i></span></span>'
+    + '<span class="us-txt"><b>' + esc(d.name) + '</b>' + (d.historyOf ? '<small>' + esc(tr('antes da contagem por item')) + '</small>' : '') + '<span class="us-bar" aria-hidden="true"><i></i></span></span>'
     + '<span class="us-num">' + num(cur) + trendChip(cur, prev) + '</span></button></li>').join('') + '</ol>';
 }
 
@@ -95,14 +95,15 @@ function reportHtml(report, dashboards, categoryLabel) {
   const byId = new Map(report.panels.map((p) => [p.panel_id, p]));
   const rows = dashboards.map((d) => { const p = byId.get(d.id); return { d, cur: (p && p.cur) || 0, prev: (p && p.prev) || 0 }; });
   const used = rows.filter((r) => r.cur > 0).sort((a, b) => b.cur - a.cur || a.d.name.localeCompare(b.d.name, 'pt-BR'));
-  const unused = rows.filter((r) => !r.cur).map((r) => r.d).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const unused = rows.filter((r) => !r.cur && !r.d.historyOf).map((r) => r.d).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const cur = rows.reduce((t, r) => t + r.cur, 0), prev = rows.reduce((t, r) => t + r.prev, 0);
-  const adoption = dashboards.length ? Math.round((used.length / dashboards.length) * 100) : 0;
+  const tracked = rows.filter((r) => !r.d.historyOf), usedTracked = tracked.filter((r) => r.cur > 0).length;
+  const adoption = tracked.length ? Math.round((usedTracked / tracked.length) * 100) : 0;
   const prevLabel = report.months === 1 ? tr('vs. mês anterior') : tr('vs. {0} meses anteriores', report.months);
   const prevNote = prev ? trendChip(cur, prev) + ' ' + esc(prevLabel) : esc(tr('sem período anterior para comparar'));
   return '<div class="us-kpis">'
     + kpi(num(cur), tr('Aberturas'), prevNote)
-    + kpi(adoption + '%', tr('Painéis em uso'), esc(tr('{0} de {1} painéis', used.length, dashboards.length)), '<span class="us-meter" aria-hidden="true"><i style="--w:' + adoption + '%"></i></span>')
+    + kpi(adoption + '%', tr('Painéis em uso'), esc(tr('{0} de {1} painéis', usedTracked, tracked.length)), '<span class="us-meter" aria-hidden="true"><i style="--w:' + adoption + '%"></i></span>')
     + kpi(num(unused.length), tr('Sem uso'), esc(tr('nenhuma abertura no período')))
     + '</div>'
     + chartHtml(report)

@@ -407,6 +407,7 @@ body{font-variant-numeric:tabular-nums}
 .us-rank .portal-logo,.us-unused .portal-logo{width:30px;height:30px;flex-basis:30px;border-radius:var(--r-sm)}
 .us-txt{display:flex;flex:1 1 auto;flex-direction:column;gap:6px;min-width:0}
 .us-txt b{overflow:hidden;font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.us-txt small{margin-top:-4px;color:var(--muted,#6b7280);font-size:11px}
 .us-bar{display:block;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden}
 .us-bar i{display:block;width:var(--w);height:100%;border-radius:4px;background:var(--accent);animation:bar-in .6s var(--ease) both}
 .us-num{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:2px;font:600 13px/1.2 var(--f-mono)}

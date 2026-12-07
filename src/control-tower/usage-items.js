@@ -21,6 +21,8 @@ export function usageItems(dashboards) {
         if (!l || !l.name) return;
         items.push({ id: subUsageId(d.id, l.name), name: l.name, url: l.url, links: [l], category: d.category, parentId: d.id, parentName: d.name });
       });
+      // Opens recorded before per-item tracking only know the parent panel, so they stay as one frozen line.
+      items.push({ id: d.id, name: tr('{0} · histórico geral', d.name), url: d.url, links: d.links, category: d.category, historyOf: d.id });
       return;
     }
     items.push(d);
