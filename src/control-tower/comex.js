@@ -1,6 +1,7 @@
 import { tr, getLang } from '@/control-tower/i18n';
 import { icon } from '@/control-tower/icons.js';
 import { loadHolidays, todayIn, daysBetween } from '@/control-tower/holidays.js';
+import { portsHtml, strikesHtml } from '@/control-tower/comex-ports.js';
 
 export const COMEX_CATEGORY = 'Comex';
 
@@ -127,13 +128,17 @@ function incotermHtml(t) {
 
 export function comexHubHtml() {
   const now = new Date();
-  return '<details class="cx-hub"><summary class="cx-support-summary">' + icon('globe') + esc(tr('Apoio ao Comex · fusos, feriados e Incoterms')) + icon('chevronDown') + '</summary><div class="cx-support-body">'
+  return '<section class="cx-hub cx-hub-open" aria-label="' + esc(tr('Apoio ao Comex')) + '"><header class="cx-support-summary">' + icon('globe') + '<span>' + esc(tr('Apoio ao Comex')) + '</span><small>' + esc(tr('Fusos, feriados, portos e Incoterms')) + '</small></header><div class="cx-support-body">'
     + '<div class="cx-block-head"><span>' + icon('clock') + esc(tr('Fusos das plantas e parceiros')) + '</span><small>' + esc(tr('Expediente estimado: 08h às 18h, segunda a sexta')) + '</small></div>'
     + '<div class="cx-clocks" role="list">' + CLOCKS.map((c) => clockHtml(c, now, null)).join('') + '</div>'
+    + '<div class="cx-duo">'
     + '<div class="cx-hol"><div class="cx-hol-head"><span>' + icon('calendar') + esc(tr('Próximos feriados')) + '</span><small>' + esc(tr('Plantas e parceiros · próximos {0} dias', AGENDA_DAYS)) + '</small></div><div data-hol-agenda aria-live="polite">' + agendaHtml(now, null) + '</div></div>'
+    + portsHtml(now)
+    + '</div>'
+    + strikesHtml()
     + '<details class="cx-inco"><summary><span>' + icon('book') + esc(tr('Incoterms 2020 · consulta rápida')) + '</span><small>' + esc(tr('Quem paga o frete e quando o risco muda de mãos')) + '</small></summary>'
     + '<div class="cx-inco-grid">' + INCOTERMS.map(incotermHtml).join('') + '</div></details>'
-    + '</div></details>';
+    + '</div></section>';
 }
 
 // The interval stops itself once the Comex view is replaced, so no timer outlives the screen.
@@ -151,6 +156,7 @@ export function startComexClocks(root) {
     const state = todayIn(CLOCKS[0].tz, now) + ':' + (hol === null ? 'loading' : hol === false ? 'error' : 'ready');
     if (state !== agendaState) {
       hub.querySelector('[data-hol-agenda]').innerHTML = agendaHtml(now, hol);
+      hub.querySelector('[data-ports]').outerHTML = portsHtml(now);
       agendaState = state;
     }
   };
@@ -160,9 +166,8 @@ export function startComexClocks(root) {
     .then(() => { if (hub.isConnected) paint(); });
   const timer = setInterval(() => {
     if (!hub.isConnected) { clearInterval(timer); return; }
-    if (hub.open && !document.hidden) paint();
+    if (!document.hidden) paint();
   }, 30000);
-  hub.addEventListener('toggle', () => { if (hub.open) paint(); });
 }
 
 const MAX_CONTACTS = 12;

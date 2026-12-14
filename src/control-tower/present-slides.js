@@ -9,13 +9,14 @@ function esc(s) {
 const locale = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
 const TIMELINE_DAYS = 60;
 const MAX_ROWS = 6;
-
-function big(cls, ico, v, label, sub) {
-  return '<div class="present-big ' + cls + '"><span class="present-big-ico">' + icon(ico) + '</span><b>' + v + '</b><span>' + esc(label) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
-}
+const COL_ROWS = 5;
 
 function list(rows, empty) {
   return rows.length ? '<ul class="present-list">' + rows.map((r, i) => r.replace('<li', '<li style="--i:' + i + '"')).join('') + '</ul>' : '<p class="present-empty">' + esc(empty) + '</p>';
+}
+
+function column(ico, title, count, body) {
+  return '<section class="present-col"><header>' + icon(ico) + '<span>' + esc(title) + '</span><b>' + count + '</b></header>' + body + '</section>';
 }
 
 // Markers sit on a 0-60 day track; changes done in the last week stay at the start so the team sees them go live.
@@ -28,49 +29,44 @@ function timelineHtml(rows) {
 }
 
 /*
- * ctx: { stats, dashboards, categoryLabel, timeLabel, holidays, rates, announcements, cm, broken }
- * Optional data (holidays, rates) is null while loading or unavailable; that slide is then left out.
+ * ctx: { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken }
+ * Each fact appears on one slide only; optional data (holidays, rates) is left out while loading or unavailable.
  */
 export function presentSlides(s, ctx) {
-  const { stats, dashboards, categoryLabel, timeLabel, holidays, rates, announcements, cm, broken } = ctx;
+  const { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken } = ctx;
   const byId = new Map(dashboards.map((d) => [d.id, d]));
-  const top = stats.map((x) => ({ x, d: byId.get(x.panel_id) })).filter((r) => r.d).slice(0, MAX_ROWS);
-  const date = new Date().toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: 'long' });
+  const top = stats.map((x) => ({ x, d: byId.get(x.panel_id) })).filter((r) => r.d && !r.d.parentId).slice(0, MAX_ROWS);
   const n = (v) => Number(v).toLocaleString(locale());
-  const upcoming = cm.filter((r) => r.c.days >= 0);
-  const soon = upcoming.filter((r) => r.c.days <= 7);
   const slides = [];
 
-  if (announcements.length) {
-    slides.push({ kicker: tr('Aviso do time'), title: tr(announcements.length === 1 ? 'Atenção, equipe' : '{0} avisos ativos', announcements.length), body: '<div class="present-ann">' + announcements.slice(0, 3).map((a, i) => '<div class="present-ann-item ' + esc(a.tone) + '" style="--i:' + i + '">' + icon(a.tone === 'info' ? 'info' : 'alert') + '<p>' + esc(a.message) + '</p></div>').join('') + '</div>' });
+  const tasks = s.todayTasks.slice(0, COL_ROWS).map((t) => '<li><b>' + esc(t.name) + '</b><small>' + esc(t.owner) + ' · ' + esc(tr(t.period)) + '</small></li>');
+  const events = s.eventsWeek.slice(0, COL_ROWS).map(({ ev, offset }) => '<li><span class="present-when">' + esc(offset === 0 ? tr('Hoje') : offset === 1 ? tr('Amanhã') : tr('Em {0} dias', offset)) + '</span><b>' + esc(ev.title) + '</b><small>' + esc(timeLabel(ev)) + '</small></li>');
+  const alert = broken.length
+    ? '<p class="present-alert">' + icon('link') + '<span>' + esc(tr(broken.length === 1 ? '{0} painel com link fora do ar' : '{0} painéis com link fora do ar', broken.length)) + '</span><small>' + esc(broken.slice(0, 3).map(({ d }) => d.name).join(' · ')) + '</small></p>'
+    : '';
+  slides.push({ kicker: tr('Resumo do dia'), title: tr('Rotina e agenda'), body: '<div class="present-cols">'
+    + column('checkSquare', tr('Atividades de hoje'), n(s.todayTasks.length), list(tasks, tr('Nenhuma atividade programada para hoje.')))
+    + column('calendar', tr('Próximos 7 dias'), n(s.eventsWeek.length), list(events, tr('Nenhum evento nos próximos 7 dias.')))
+    + '</div>' + alert });
+
+  const upcoming = cm.filter((r) => r.c.days >= 0);
+  if (cm.length) {
+    const soon = upcoming.filter((r) => r.c.days <= 7).length;
+    slides.push({ kicker: tr('Change Management'), title: soon ? tr('{0} trocas nos próximos 7 dias', soon) : tr('Linha do tempo das trocas'), body: timelineHtml(cm) });
   }
 
-  slides.push({ kicker: date, title: tr('Painel do dia'), body: '<div class="present-grid">'
-    + big(soon.length ? 'b-alert' : 'b-ok', 'repeat', n(soon.length), tr('trocas de CM em 7 dias'), tr('{0} programadas no total', upcoming.length))
-    + big('b-tasks', 'checkSquare', n(s.todayTasks.length), tr('atividades hoje'), tr('Rotina da equipe'))
-    + big('b-today', 'calendar', n(s.eventsToday.length), tr('eventos hoje'), tr('{0} nos próximos 7 dias', s.eventsWeek.length))
-    + big(broken.length ? 'b-alert' : 'b-ok', 'link', n(broken.length), tr(broken.length === 1 ? 'painel com link fora do ar' : 'painéis com link fora do ar'), tr('Verificação automática diária'))
-    + '</div>' });
-
-  if (cm.length) slides.push({ kicker: tr('Change Management'), title: tr('Linha do tempo das trocas'), body: timelineHtml(cm) });
-
-  if (Array.isArray(rates) && rates.length) {
-    slides.push({ kicker: tr('Comex'), title: tr('Cotações do dia'), body: '<div class="present-fx">' + rateCardsHtml(rates, 'present-fx-card') + '</div><p class="present-note">' + esc(tr('Venda em reais · PTAX Banco Central (yuan: referência do BCE)')) + '</p>' });
-  }
-
-  slides.push({ kicker: tr('Agenda'), title: tr('Próximos eventos'), body: list(s.eventsWeek.slice(0, MAX_ROWS).map(({ ev, offset }) => '<li><span class="present-when">' + esc(offset === 0 ? tr('Hoje') : offset === 1 ? tr('Amanhã') : tr('Em {0} dias', offset)) + '</span><b>' + esc(ev.title) + '</b><small>' + esc(timeLabel(ev)) + '</small></li>'), tr('Nenhum evento nos próximos 7 dias.')) });
-  slides.push({ kicker: tr('Rotina'), title: tr('Atividades de hoje'), body: list(s.todayTasks.slice(0, MAX_ROWS).map((t) => '<li><span class="present-when">' + esc(t.owner) + '</span><b>' + esc(t.name) + '</b><small>' + esc(tr(t.period)) + '</small></li>'), tr('Nenhuma atividade programada para hoje.')) });
-
-  if (Array.isArray(holidays)) {
-    slides.push({ kicker: tr('Plantas e parceiros'), title: tr('Feriados nos próximos 30 dias'), body: list(holidays.slice(0, MAX_ROWS).map((h) => '<li class="' + h.state + '"><span class="present-cc">' + esc(h.cc) + '</span><b>' + esc(h.name) + '</b><small>' + esc(h.country) + ' · ' + esc(h.range) + (h.estimated ? ' · ' + esc(tr('período estimado')) : '') + '</small><span class="present-tag">' + esc(h.when) + '</span></li>'), tr('Nenhum feriado nas plantas nos próximos 30 dias.')) });
+  const hasRates = Array.isArray(rates) && rates.length;
+  const hol = Array.isArray(holidays) ? holidays.slice(0, COL_ROWS) : null;
+  if (hasRates || (hol && hol.length)) {
+    const holList = hol && hol.length
+      ? list(hol.map((h) => '<li class="' + h.state + '"><span class="present-cc">' + esc(h.cc) + '</span><b>' + esc(h.name) + '</b><span class="present-tag">' + esc(h.when) + '</span></li>'), '')
+      : '';
+    slides.push({ kicker: tr('Comex'), title: tr('Câmbio e feriados'), body: (hasRates ? '<div class="present-fx">' + rateCardsHtml(rates, 'present-fx-card') + '</div>' : '')
+      + (holList ? '<div class="present-sub">' + icon('calendar') + esc(tr('Feriados nas plantas · 30 dias')) + '</div>' + holList : '') });
   }
 
   if (top.length) {
-    slides.push({ kicker: tr('Visão Geral'), title: tr('Mais acessados pela equipe'), body: list(top.map(({ x, d }, i) => '<li><span class="present-when">' + String(i + 1).padStart(2, '0') + '</span>' + portalIcon(d) + '<b>' + esc(d.name) + '</b><small>' + esc(categoryLabel(d.category)) + '</small><span class="present-tag">' + esc(n(x.open_count)) + ' ' + esc(tr(x.open_count === 1 ? 'acesso' : 'acessos')) + '</span></li>'), '') });
-  }
-
-  if (broken.length) {
-    slides.push({ kicker: tr('Saúde dos links'), title: tr('Painéis com link fora do ar'), body: list(broken.slice(0, MAX_ROWS).map(({ d, links }) => '<li class="now">' + portalIcon(d) + '<b>' + esc(d.name) + '</b><small>' + esc(links.map((l) => l.name).join(' · ')) + '</small></li>'), '') });
+    slides.push({ kicker: tr('Uso'), title: tr('Mais acessados pela equipe'), body: list(top.map(({ x, d }, i) => '<li><span class="present-when">' + String(i + 1).padStart(2, '0') + '</span>' + portalIcon(d) + '<b>' + esc(d.name) + '</b><small>' + esc(categoryLabel(d.category)) + '</small><span class="present-tag">' + esc(n(x.open_count)) + '</span></li>'), '') });
   }
   return slides;
 }

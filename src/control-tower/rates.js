@@ -46,12 +46,19 @@ function stripBody(state) {
   return rateCardsHtml(state, 'fx-card');
 }
 
+function previewHtml(state) {
+  if (!Array.isArray(state) || !state.length) return '';
+  return '<span class="fx-peek">' + state.map((r) => '<i>' + esc(r.code) + ' <b>' + esc(r.sell.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + '</b></i>').join('') + '</span>';
+}
+
+// Collapsed by default: the summary previews each rate so the full cards are one click away.
 export function mountRates(root) {
-  const el = document.createElement('section');
+  const el = document.createElement('details');
   el.className = 'fx-strip';
-  el.setAttribute('aria-label', tr('Cotações do dia'));
   const paint = (state) => {
-    el.innerHTML = '<div class="fx-head"><span>' + icon('trend') + esc(tr('Cotações do dia')) + '</span><small>' + esc(tr('Venda em reais · PTAX Banco Central (yuan: referência do BCE)')) + '</small></div><div class="fx-grid" aria-live="polite">' + stripBody(state) + '</div>';
+    const open = el.open;
+    el.innerHTML = '<summary class="fx-head"><span>' + icon('trend') + esc(tr('Cotações do dia')) + '</span>' + previewHtml(state) + '<small>' + esc(tr('Venda em reais · PTAX Banco Central (yuan: referência do BCE)')) + '</small>' + icon('chevronDown') + '</summary><div class="fx-grid" aria-live="polite">' + stripBody(state) + '</div>';
+    el.open = open;
   };
   paint(null);
   root.prepend(el);

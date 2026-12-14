@@ -149,22 +149,14 @@ export function openTrash(sheet, { onRestored, showToast }) {
 const IDLE_MS = 3000;
 const REFRESH_MS = 5 * 60 * 1000;
 
-// getTicker returns the announcement lines shown in the top bar; onRefresh reloads shared data while the TV is on.
-export function createPresentation({ getSlides, getSeconds, getTicker, onStart, onRefresh }) {
+// onRefresh reloads shared data while the TV is on.
+export function createPresentation({ getSlides, getSeconds, onStart, onRefresh }) {
   const root = document.createElement('div');
   root.className = 'present';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', tr('Modo TV'));
   document.body.appendChild(root);
   let idx = 0, timer = null, clock = null, idleTimer = null, refresher = null, slides = [], paused = false, wakeLock = null;
-
-  function drawTicker() {
-    const el = root.querySelector('.present-ticker');
-    if (!el) return;
-    const lines = getTicker ? getTicker() : [];
-    el.hidden = !lines.length;
-    el.innerHTML = lines.length ? icon('bell') + '<span>' + lines.map(esc).join('<i>·</i>') + '</span>' : '';
-  }
 
   // Keeps the TV from dimming while slides rotate; silently skipped where the browser lacks support.
   async function holdScreen() {
@@ -180,7 +172,6 @@ export function createPresentation({ getSlides, getSeconds, getTicker, onStart, 
   }
 
   function show() {
-    drawTicker();
     slides = getSlides();
     if (!slides.length) return;
     idx = (idx + slides.length) % slides.length;
@@ -219,7 +210,6 @@ export function createPresentation({ getSlides, getSeconds, getTicker, onStart, 
   function start() {
     idx = 0; paused = false;
     root.innerHTML = '<div class="present-top"><img src="/nexteer-logo.png" alt="Nexteer Automotive"><span>PC&amp;L BRAZIL · CONTROL TOWER</span><span class="present-count"></span><span class="present-time"><small class="present-date"></small><b class="present-clock"></b></span></div>'
-      + '<div class="present-ticker" role="status" hidden></div>'
       + '<div class="present-stage" aria-live="polite"></div>'
       + '<div class="present-foot"><div class="present-ctrl">'
       + '<button type="button" class="present-btn" data-present-prev aria-label="' + esc(tr('Anterior')) + '" title="' + esc(tr('Anterior')) + '">' + icon('chevronLeft') + '</button>'
@@ -234,7 +224,7 @@ export function createPresentation({ getSlides, getSeconds, getTicker, onStart, 
     if (onStart) onStart();
     syncControls();
     tick(); clock = setInterval(tick, 15000);
-    if (onRefresh) refresher = setInterval(() => Promise.resolve(onRefresh()).catch(() => {}).then(drawTicker), REFRESH_MS);
+    if (onRefresh) refresher = setInterval(() => Promise.resolve(onRefresh()).catch(() => {}), REFRESH_MS);
     wake();
     show();
   }
