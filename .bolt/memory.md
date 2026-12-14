@@ -22,16 +22,16 @@
 
 - **Category names in Portuguese**, translated in English mode; kept as-is in both: Workshops, Prompts, PC&L Advanced, **Comex**, acronyms (PCP, CM, ECR, CPI, SPI). English document names untranslated. Search matches old category names (e.g. "Best Practice").
 - All CM panels get default orientation text → always show "Conhecimento" badge.
-- **Fretes simplification (user-requested)**: removed rodízio-por-placa section and diesel/ANP block (was too much info). Kept and enhanced peso cubado calculator (now suggests the smallest vehicle fitting the load, with occupancy %) and glossary.
-  - Added vehicle capacity table (VUC, 3/4, Toco, Truck, Carreta) with typical values.
-  - Compact truck-restriction status for São Paulo center (liberado/restrito now, holiday-aware).
-- **Comex additions**: always-open "Apoio ao Comex" (no click to expand).
-  - Local port/airport holidays: Santos, Rio, Paranaguá, Itajaí/Navegantes, Vitória, Guarulhos, Viracopos — next holiday per port.
-  - Paralisações (strikes) block with per-type impact (Receita, ANVISA/MAPA, portuários, caminhoneiros) and source links.
-  - Strike data has no reliable live feed; municipal dates manually entered and need periodic verification against official calendars.
-- **Usage tracking**: panels count every open (incl. search/ranking); each individual report also has its own count. Aggregates (total opens, monthly chart, category share, "Painéis em uso") count panels only.
+- **Fretes simplification (user-requested)**: removed rodízio-por-placa section and diesel/ANP block. Kept and enhanced peso cubado calculator (suggests smallest vehicle fitting the load, with occupancy %) and glossary; vehicle capacity table (VUC, 3/4, Toco, Truck, Carreta); compact SP center truck-restriction status (liberado/restrito, holiday-aware).
+- **Comex additions**: always-open "Apoio ao Comex". Local port/airport holidays (Santos, Rio, Paranaguá, Itajaí/Navegantes, Vitória, Guarulhos, Viracopos) — next holiday per port. Paralisações block with per-type impact (Receita, ANVISA/MAPA, portuários, caminhoneiros) and source links.
+- **Usage tracking**: panels count every open (incl. search/ranking); each report also has its own count. Aggregates count panels only.
 - Freight quotations intentionally appear in both Comex and Fretes (international freight in USD).
-- **TV mode optimized (user-requested)**: removed team announcements and scrolling ticker; max 4 non-repetitive slides: (1) rotina do dia + agenda with link-down alerts, (2) CM swap timeline, (3) câmbio + feriados, (4) mais acessados.
+- **TV mode (user-requested, updated)**: team announcements were removed, then **reinstated as a dedicated slide** — no overlays on other information. Max 5 slides, no duplication of content:
+  1. **Avisos do time** (only when at least one active announcement exists): large legible cards colored by type (Informativo, Atenção, Crítico), with expiration time, critical first; max 4 shown plus a discreet "+N outros" line; auto-updates as announcements are added/expire.
+  2. Rotina do dia + agenda with link-down alerts.
+  3. CM swap timeline.
+  4. Câmbio + feriados.
+  5. Mais acessados.
 - Extra UI/icon packages only if explicitly requested; verify builds via compile plus preview.
 
 ## Open questions & assumptions
@@ -39,4 +39,4 @@
 - User must paste the actual SharePoint Excel link into the Base de Fretes card ("Configurar link"); programmatic access would need TI/Microsoft authorization.
 - Unresolved: does the ECR category description ("Fretes, comparativos e histórico de ECRs") mean its freight panels should move to Fretes?
 - SP truck-restriction rules and Comex holiday/strike data are manually maintained, not live feeds — periodic updates needed.
-- Visual verification pending: Fretes screen after simplification, instruction badge rendering, usage screen after counting fix, TV mode slides, and Comex holiday/strike blocks; also verify all area accent colors mapped from source HTML.
+- Visual verification pending: Fretes screen after simplification, instruction badge rendering, usage screen after counting fix, Comex holiday/strike blocks, all area accent colors from source HTML, and **the new TV announcements slide** (compiled without errors but TV mode not visually confirmed).
