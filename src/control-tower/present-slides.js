@@ -28,16 +28,34 @@ function timelineHtml(rows) {
     + list(rows.slice(0, MAX_ROWS).map(({ d, c }) => '<li class="tl-row ' + c.tone + '"><span class="present-days">' + (c.days > 0 ? c.days : c.days === 0 ? '0' : '✓') + '<small>' + esc(tr(c.days > 0 ? (c.days === 1 ? 'dia' : 'dias') : c.days === 0 ? 'hoje' : 'feito')) + '</small></span><b>' + esc(d.name) + '</b><span class="present-tag">' + esc(c.date) + '</span></li>'), '');
 }
 
+const TONES = { info: ['info', 'Informativo'], warning: ['alert', 'Atenção'], critical: ['alert', 'Crítico'] };
+const TONE_ORDER = { critical: 0, warning: 1, info: 2 };
+
+function noticesHtml(items) {
+  const until = (iso) => tr('até {0}', new Date(iso).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  return '<ul class="present-notices">' + items.map((a, i) => {
+    const [ico, label] = TONES[a.tone] || TONES.info;
+    return '<li class="pn pn-' + esc(a.tone) + '" style="--i:' + i + '"><span class="pn-ico">' + icon(ico) + '</span><p>' + esc(a.message) + '</p><footer><b>' + esc(tr(label)) + '</b><small>' + esc(until(a.expires_at)) + '</small></footer></li>';
+  }).join('') + '</ul>';
+}
+
 /*
- * ctx: { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken }
+ * ctx: { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken, notices }
  * Each fact appears on one slide only; optional data (holidays, rates) is left out while loading or unavailable.
  */
 export function presentSlides(s, ctx) {
-  const { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken } = ctx;
+  const { stats, dashboards, categoryLabel, timeLabel, holidays, rates, cm, broken, notices } = ctx;
   const byId = new Map(dashboards.map((d) => [d.id, d]));
   const top = stats.map((x) => ({ x, d: byId.get(x.panel_id) })).filter((r) => r.d && !r.d.parentId).slice(0, MAX_ROWS);
   const n = (v) => Number(v).toLocaleString(locale());
   const slides = [];
+
+  if (notices.length) {
+    const sorted = notices.slice().sort((a, b) => (TONE_ORDER[a.tone] ?? 2) - (TONE_ORDER[b.tone] ?? 2)).slice(0, 4);
+    const extra = notices.length - sorted.length;
+    slides.push({ kicker: tr('Avisos do time'), title: tr(notices.length === 1 ? '{0} aviso ativo' : '{0} avisos ativos', notices.length), body: noticesHtml(sorted)
+      + (extra > 0 ? '<p class="present-empty">' + esc(tr('+{0} outros avisos no app', extra)) + '</p>' : '') });
+  }
 
   const tasks = s.todayTasks.slice(0, COL_ROWS).map((t) => '<li><b>' + esc(t.name) + '</b><small>' + esc(t.owner) + ' · ' + esc(tr(t.period)) + '</small></li>');
   const events = s.eventsWeek.slice(0, COL_ROWS).map(({ ev, offset }) => '<li><span class="present-when">' + esc(offset === 0 ? tr('Hoje') : offset === 1 ? tr('Amanhã') : tr('Em {0} dias', offset)) + '</span><b>' + esc(ev.title) + '</b><small>' + esc(timeLabel(ev)) + '</small></li>');
