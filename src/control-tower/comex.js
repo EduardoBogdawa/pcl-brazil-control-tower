@@ -128,7 +128,7 @@ function incotermHtml(t) {
 
 export function comexHubHtml() {
   const now = new Date();
-  return '<section class="cx-hub cx-hub-open" aria-label="' + esc(tr('Apoio ao Comex')) + '"><header class="cx-support-summary">' + icon('globe') + '<span>' + esc(tr('Apoio ao Comex')) + '</span><small>' + esc(tr('Fusos, feriados, portos e Incoterms')) + '</small></header><div class="cx-support-body">'
+  return '<details class="cx-hub cx-hub-open" open><summary class="cx-support-summary">' + icon('globe') + '<span>' + esc(tr('Apoio ao Comex')) + '</span><small>' + esc(tr('Fusos, feriados, portos e Incoterms')) + '</small>' + icon('chevronDown') + '</summary><div class="cx-support-body">'
     + '<div class="cx-block-head"><span>' + icon('clock') + esc(tr('Fusos das plantas e parceiros')) + '</span><small>' + esc(tr('Expediente estimado: 08h às 18h, segunda a sexta')) + '</small></div>'
     + '<div class="cx-clocks" role="list">' + CLOCKS.map((c) => clockHtml(c, now, null)).join('') + '</div>'
     + '<div class="cx-duo">'
@@ -138,7 +138,7 @@ export function comexHubHtml() {
     + strikesHtml()
     + '<details class="cx-inco"><summary><span>' + icon('book') + esc(tr('Incoterms 2020 · consulta rápida')) + '</span><small>' + esc(tr('Quem paga o frete e quando o risco muda de mãos')) + '</small></summary>'
     + '<div class="cx-inco-grid">' + INCOTERMS.map(incotermHtml).join('') + '</div></details>'
-    + '</div></section>';
+    + '</div></details>';
 }
 
 // The interval stops itself once the Comex view is replaced, so no timer outlives the screen.

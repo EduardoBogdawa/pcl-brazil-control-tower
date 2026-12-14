@@ -443,8 +443,11 @@ body{font-variant-numeric:tabular-nums}
 .cx-hub-open{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 100% 0,color-mix(in srgb,var(--cx) 10%,transparent),transparent 60%),var(--surface)}
 .cx-hub-open:before{content:'';position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--cx-2),transparent);opacity:.7;animation:cx-scan 6s linear infinite}
 @keyframes cx-scan{0%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
-.cx-hub-open>.cx-support-summary{cursor:default;flex-wrap:wrap}
-.cx-hub-open>.cx-support-summary>.ico{color:var(--cx-2)}
+.cx-hub-open>.cx-support-summary{flex-wrap:wrap}
+.cx-hub-open>.cx-support-summary>.ico:last-child{margin-left:0;color:var(--muted);transition:transform .25s var(--ease)}
+.cx-hub-open[open]>.cx-support-summary>.ico:last-child{transform:rotate(180deg)}
+.cx-hub-open>.cx-support-summary:hover>.ico:last-child{color:var(--text)}
+.cx-hub-open>.cx-support-summary>.ico:first-child{color:var(--cx-2)}
 .cx-hub-open>.cx-support-summary span{font:600 16px/1.2 var(--f-display);letter-spacing:-.01em}
 .cx-hub-open>.cx-support-summary small{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
 .cx-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
