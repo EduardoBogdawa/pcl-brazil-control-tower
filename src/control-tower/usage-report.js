@@ -84,6 +84,20 @@ function categoriesHtml(rows, categoryLabel) {
     + list.map(([c, n]) => '<li style="--accent:' + categoryTint(c) + '"><span>' + esc(categoryLabel(c)) + '</span><b>' + Math.round((n / total) * 100) + '%</b><small>' + num(n) + '</small></li>').join('') + '</ul></section>';
 }
 
+function reportsHtml(rows) {
+  const groups = new Map();
+  rows.filter((r) => r.d.parentId).forEach((r) => {
+    if (!groups.has(r.d.parentId)) groups.set(r.d.parentId, { name: r.d.parentName, rows: [] });
+    groups.get(r.d.parentId).rows.push(r);
+  });
+  return [...groups.values()].map((g) => {
+    const list = g.rows.sort((a, b) => b.cur - a.cur || a.d.name.localeCompare(b.d.name, 'pt-BR'));
+    const total = list.reduce((t, r) => t + r.cur, 0);
+    return '<section class="us-block"><header><b>' + esc(tr('{0} · por relatório', g.name)) + '</b><small>' + esc(tr(total === 1 ? '{0} abertura no período' : '{0} aberturas no período', num(total))) + '</small></header>'
+      + rankingHtml(list, Math.max(1, list[0].cur)) + '</section>';
+  }).join('');
+}
+
 function unusedHtml(list, categoryLabel) {
   if (!list.length) return '';
   return '<details class="us-block us-unused"><summary><b>' + tr('Sem uso no período') + '</b><span class="us-count">' + list.length + '</span></summary><ul>'
@@ -109,6 +123,7 @@ function reportHtml(report, dashboards, categoryLabel) {
     + '</div>'
     + chartHtml(report)
     + '<section class="us-block"><header><b>' + tr('Mais utilizados') + '</b><small>' + tr('tendência vs. período anterior') + '</small></header>' + rankingHtml(used.slice(0, 10), used.length ? used[0].cur : 1) + '</section>'
+    + reportsHtml(rows)
     + categoriesHtml(tracked, categoryLabel)
     + unusedHtml(unused, categoryLabel);
 }
