@@ -73,3 +73,16 @@
 .tl-row.done{opacity:.6}
 .tl-row.done .present-days{background:rgba(34,197,94,.18)}
 @media (max-width:900px){.present-fx{grid-template-columns:1fr}.present-fx-card{padding:20px}}
+.cal-row{display:contents}
+.cal-row .cal-cell:nth-last-child(-n+7){border-bottom:1px solid var(--line)}
+.cal-row:last-child .cal-cell{border-bottom:0}
+.cal-cell:focus-visible{outline:2px solid var(--nx-red);outline-offset:-2px}
+.load-state.error .btn{flex:none}
+.discard-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0;padding:10px 12px;border:1px solid rgba(245,165,36,.45);border-radius:var(--r-md);background:color-mix(in srgb,#F5A524 10%,var(--surface))}
+.discard-bar[hidden]{display:none}
+.discard-bar span{flex:1;min-width:140px;font-weight:600}
+.agenda-day li.confirming{flex-wrap:wrap;background:color-mix(in srgb,#DC2626 8%,transparent)}
+.agenda-confirm{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:.75rem;font-weight:600;color:#DC2626}
+.agenda-confirm button{padding:3px 8px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--text-2);font:inherit;cursor:pointer}
+.agenda-confirm .agenda-yes{border-color:#DC2626;background:#DC2626;color:#fff}
+.agenda-confirm button:disabled{opacity:.6;cursor:default}

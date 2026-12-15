@@ -5,6 +5,7 @@ import { fetchRates } from '@/control-tower/store';
 // Rates change once a day, so one fetch per hour per browser is plenty.
 const CACHE_KEY = 'ct-rates-v1';
 const CACHE_MS = 60 * 60 * 1000;
+const PARTIAL_CACHE_MS = 10 * 60 * 1000;
 const NAMES = { USD: 'Dólar', EUR: 'Euro', CNY: 'Yuan' };
 const SYMBOL = { USD: 'US$', EUR: '€', CNY: '¥' };
 
@@ -14,23 +15,29 @@ function esc(s) {
 
 const loc = () => (getLang() === 'en' ? 'en-US' : 'pt-BR');
 const dateLabel = (iso) => { const p = String(iso).split('-'); return p[2] + '/' + p[1]; };
+const isRate = (r) => r && typeof r.code === 'string' && typeof r.sell === 'number' && Number.isFinite(r.sell) && typeof r.buy === 'number' && Number.isFinite(r.buy);
+const validRates = (list) => (Array.isArray(list) ? list.filter(isRate) : []);
+const isComplete = (rates) => Object.keys(NAMES).every((code) => rates.some((r) => r.code === code));
 
 let pending = null;
 export function loadRates() {
   try {
     const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-    if (c && Date.now() - c.at < CACHE_MS && Array.isArray(c.rates)) return Promise.resolve(c.rates);
+    if (c && Array.isArray(c.rates)) {
+      const rates = validRates(c.rates);
+      if (rates.length && Date.now() - c.at < (isComplete(rates) ? CACHE_MS : PARTIAL_CACHE_MS)) return Promise.resolve(rates);
+    }
   } catch { /* cache is optional */ }
   if (!pending) {
     pending = fetchRates()
-      .then((rates) => { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rates })); } catch { /* optional */ } return rates; })
+      .then((list) => { const rates = validRates(list); if (!rates.length) throw new Error('no valid rates'); try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rates })); } catch { /* optional */ } return rates; })
       .finally(() => { pending = null; });
   }
   return pending;
 }
 
 export function rateCardsHtml(rates, cls) {
-  return rates.map((r) => {
+  return validRates(rates).map((r) => {
     const ch = typeof r.changePct === 'number' ? r.changePct : null;
     const dir = ch === null || Math.abs(ch) < 0.005 ? 'flat' : ch > 0 ? 'up' : 'down';
     return '<div class="' + cls + ' ' + dir + '"><div class="fx-top"><span class="fx-code">' + esc(r.code) + '</span><small>' + esc(tr(NAMES[r.code] || r.code)) + '</small></div>'
@@ -43,11 +50,13 @@ export function rateCardsHtml(rates, cls) {
 function stripBody(state) {
   if (state === null) return '<p class="fx-msg"><span class="spin"></span>' + esc(tr('Buscando cotações...')) + '</p>';
   if (state === false || !state.length) return '<p class="fx-msg">' + esc(tr('Cotações indisponíveis no momento. Tente novamente mais tarde.')) + '</p>';
-  return rateCardsHtml(state, 'fx-card');
+  const missing = Object.keys(NAMES).filter((code) => !state.some((r) => r.code === code));
+  return rateCardsHtml(state, 'fx-card') + missing.map((code) => '<div class="fx-card flat fx-missing"><div class="fx-top"><span class="fx-code">' + esc(code) + '</span><small>' + esc(tr(NAMES[code])) + '</small></div><b>—</b><div class="fx-foot"><small>' + esc(tr('indisponível')) + '</small></div></div>').join('');
 }
 
 function previewHtml(state) {
-  if (!Array.isArray(state) || !state.length) return '';
+  state = validRates(state);
+  if (!state.length) return '';
   return '<span class="fx-peek">' + state.map((r) => '<i>' + esc(r.code) + ' <b>' + esc(r.sell.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + '</b></i>').join('') + '</span>';
 }
 

@@ -16,12 +16,24 @@ const CN_OFFICIAL = {
     ['2026-09-25', '2026-09-27', 'Festival do Meio do Outono', 'Mid-Autumn Festival'],
     ['2026-10-01', '2026-10-07', 'Dia Nacional (Golden Week)', 'National Day (Golden Week)'],
   ],
+  // Lunar dates are fixed; exact closure spans are flagged as estimated until the State Council publishes them.
+  2027: [
+    ['2027-01-01', '2027-01-03', 'Ano Novo', "New Year's Day", true],
+    ['2027-02-05', '2027-02-11', 'Ano Novo Chinês (Festival da Primavera)', 'Chinese New Year (Spring Festival)', true],
+    ['2027-04-03', '2027-04-05', 'Festival Qingming', 'Qingming Festival', true],
+    ['2027-05-01', '2027-05-05', 'Dia do Trabalho', 'Labour Day', true],
+    ['2027-06-09', '2027-06-11', 'Festival do Barco-Dragão', 'Dragon Boat Festival', true],
+    ['2027-09-15', '2027-09-17', 'Festival do Meio do Outono', 'Mid-Autumn Festival', true],
+    ['2027-10-01', '2027-10-07', 'Dia Nacional (Golden Week)', 'National Day (Golden Week)', true],
+  ],
 };
 
 // Typical closure spans (days before, days after) used until the official calendar is published.
 const CN_SPANS = {
   "New Year's Day": [0, 0, 'Ano Novo'],
   'Chinese New Year (Spring Festival)': [-1, 6, 'Ano Novo Chinês (Festival da Primavera)'],
+  'Qingming Festival': [0, 2, 'Festival Qingming'],
+  'Tomb-Sweeping Day': [0, 2, 'Festival Qingming'],
   'Labour Day': [0, 4, 'Dia do Trabalho'],
   'Dragon Boat Festival': [0, 2, 'Festival do Barco-Dragão'],
   'Mid-Autumn Festival': [0, 2, 'Festival do Meio do Outono'],
@@ -50,6 +62,24 @@ function readCache(key) {
   }
 }
 
+// Only the current and next year are ever requested, so older per-year entries are dropped.
+let pruned = false;
+function pruneCache() {
+  if (pruned) return;
+  pruned = true;
+  try {
+    const keep = new Date().getFullYear();
+    const stale = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(CACHE_PREFIX)) continue;
+      const year = Number(key.slice(key.lastIndexOf('-') + 1));
+      if (year !== keep && year !== keep + 1) stale.push(key);
+    }
+    stale.forEach((key) => localStorage.removeItem(key));
+  } catch { /* storage blocked */ }
+}
+
 function writeCache(key, list) {
   try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch { /* storage full or blocked */ }
 }
@@ -58,7 +88,7 @@ async function fetchYear(cc, year) {
   const key = CACHE_PREFIX + cc + '-' + year;
   const cached = readCache(key);
   if (cached) return cached;
-  const res = await fetch(API + year + '/' + cc);
+  const res = await fetch(API + year + '/' + cc, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error('holidays ' + res.status);
   const raw = await res.json();
   if (!Array.isArray(raw)) throw new Error('holidays shape');
@@ -91,15 +121,16 @@ function mergeDays(items) {
 }
 
 function chinaYear(year, list) {
-  if (CN_OFFICIAL[year]) return CN_OFFICIAL[year].map(([start, end, pt, en]) => ({ start, end, pt, en, estimated: false }));
+  if (CN_OFFICIAL[year]) return CN_OFFICIAL[year].map(([start, end, pt, en, estimated]) => ({ start, end, pt, en, estimated: Boolean(estimated) }));
   return list.filter((h) => CN_SPANS[h.name]).map((h) => {
     const [before, after, pt] = CN_SPANS[h.name];
-    return { start: shift(h.date, before), end: shift(h.date, after), pt, en: h.name, estimated: true };
+    return { start: shift(h.date, before), end: shift(h.date, after), pt, en: h.name === 'Tomb-Sweeping Day' ? 'Qingming Festival' : h.name, estimated: true };
   });
 }
 
 // Resolves to { [cc]: [{ start, end, pt, en, estimated }] }; a country that fails to load is simply left empty.
 export async function loadHolidays(sites, years) {
+  pruneCache();
   const out = {};
   let failures = 0;
   await Promise.all(sites.map(async (s) => {

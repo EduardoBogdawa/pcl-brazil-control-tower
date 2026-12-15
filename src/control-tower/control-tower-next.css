@@ -527,3 +527,7 @@ details.fx-strip>.fx-grid{padding:0 16px 16px;animation:rise .3s var(--ease) bot
 .present-notices+.present-empty{margin-top:16px;font-size:16px}
 @media (max-width:900px){.pn{padding:16px}.pn p{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.pn{animation:none}}
+.top-empty.error{border-color:color-mix(in srgb,var(--err-500,#E4002B) 40%,transparent);color:var(--text)}
+.top-empty.error .ico{color:var(--err-500,#E4002B)}
+.top-empty.error .btn{margin-left:auto}
+.overview-wrap>.link-check-off{margin-bottom:16px}

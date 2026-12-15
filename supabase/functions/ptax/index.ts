@@ -48,11 +48,11 @@ Deno.serve(async (req: Request) => {
     const now = new Date();
     const from = bcbDate(new Date(now.getTime() - 12 * 86400000));
     const to = bcbDate(now);
-    const rates = await Promise.all(CURRENCIES.map(async (code) => {
+    const ptax = async (code: string) => {
       const list = await closings(code, from, to);
       const last = list[list.length - 1];
       const prev = list[list.length - 2];
-      if (!last) return null;
+      if (!last) throw new Error(`BCB ${code} sem fechamento`);
       return {
         code,
         source: "PTAX",
@@ -61,9 +61,24 @@ Deno.serve(async (req: Request) => {
         date: last.dataHoraCotacao.slice(0, 10),
         changePct: prev ? ((last.cotacaoVenda - prev.cotacaoVenda) / prev.cotacaoVenda) * 100 : null,
       };
-    }));
-    rates.push(await yuan(now).catch((e) => { console.error("yuan failed", e); return null; }));
-    return new Response(JSON.stringify({ rates: rates.filter(Boolean), fetchedAt: now.toISOString() }), {
+    };
+    const jobs = [
+      ...CURRENCIES.map((code) => ({ code, run: () => ptax(code) })),
+      { code: "CNY", run: async () => { const r = await yuan(now); if (!r) throw new Error("ECB CNY sem cotação"); return r; } },
+    ];
+    const settled = await Promise.allSettled(jobs.map((j) => j.run()));
+    const rates: unknown[] = [];
+    const failed: string[] = [];
+    settled.forEach((r, i) => {
+      const ok = r.status === "fulfilled" && Number.isFinite(r.value.sell) && Number.isFinite(r.value.buy);
+      if (ok) rates.push(r.value);
+      else {
+        failed.push(jobs[i].code);
+        console.error(`rate ${jobs[i].code} failed`, r.status === "rejected" ? r.reason : "invalid value");
+      }
+    });
+    if (!rates.length) throw new Error(`all rates failed: ${failed.join(", ")}`);
+    return new Response(JSON.stringify({ rates, failed, fetchedAt: now.toISOString() }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {

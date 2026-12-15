@@ -31,12 +31,26 @@ function fmtDay(iso) {
   return new Intl.DateTimeFormat(getLang() === 'en' ? 'en-US' : 'pt-BR', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short' }).format(new Date(iso + 'T12:00:00Z'));
 }
 
+// Anonymous Gregorian algorithm; returns Easter Sunday as yyyy-mm-dd.
+function easter(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+// Corpus Christi is a municipal holiday in every listed gateway city.
+const movable = (year) => [{ iso: addDays(easter(year), 60), name: 'Corpus Christi' }];
+
 function nextLocal(port, today) {
   const year = Number(today.slice(0, 4));
-  const options = port.days.map(([md, name]) => {
-    const iso = (today.slice(5) <= md ? year : year + 1) + '-' + md;
-    return { iso, name, n: daysBetween(today, iso) };
-  });
+  const options = [year, year + 1].flatMap((y) => port.days.map(([md, name]) => ({ iso: y + '-' + md, name })).concat(movable(y)))
+    .map((o) => ({ ...o, n: daysBetween(today, o.iso) }))
+    .filter((o) => o.n >= 0);
   return options.sort((a, b) => a.n - b.n)[0];
 }
 
@@ -53,6 +67,7 @@ export function portsHtml(now) {
       + '<span class="cx-port-ico">' + icon(p.kind) + '</span>'
       + '<div class="cx-hol-id"><b>' + esc(p.city) + ' <em>' + esc(p.uf) + '</em></b><small>' + esc(p.gate) + ' · ' + esc(tr(h.name)) + ' · ' + esc(fmtDay(h.iso)) + '</small></div>'
       + '<span class="cx-hol-when">' + esc(whenLabel(h.n)) + '</span></li>').join('') + '</ul>'
+    + '<p class="cx-ref-note">' + esc(tr('Datas revisadas em dez/2026 · confirme no calendário oficial do município')) + '</p>'
     + '<p class="cx-port-note">' + icon('info') + '<span>' + esc(tr('Portos operam 24h, mas Receita, ANVISA e MAPA trabalham em plantão nos feriados: o desembaraço pode atrasar. Confirme no calendário oficial do município.')) + '</span></p></div>';
 }
 

@@ -1,7 +1,9 @@
 import { icon } from '@/control-tower/icons.js';
 import { tr } from '@/control-tower/i18n';
+import { openLayer } from '@/control-tower/dialogs.js';
+import { readUserItem, writeUserItem } from '@/control-tower/user-storage.js';
 
-// Preferences are personal (there is no sign-in), so they stay in this browser.
+// Preferences are personal, so they stay in this browser, scoped to the signed-in user.
 const KEY = 'ct-prefs';
 const DEFAULTS = {
   autoTheme: false,
@@ -15,7 +17,7 @@ const DEFAULTS = {
 
 export function loadPrefs() {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const raw = JSON.parse(readUserItem(KEY) || 'null');
     if (!raw || typeof raw !== 'object') return structuredClone(DEFAULTS);
     // Older saves stored the welcome screen as on; it is now opt-in for everyone.
     delete raw.splash;
@@ -26,7 +28,7 @@ export function loadPrefs() {
 }
 
 function savePrefs(p) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* optional */ }
+  writeUserItem(KEY, JSON.stringify(p));
 }
 
 export function autoThemeNow() {
@@ -109,17 +111,22 @@ export function createPreferences({ getCategories, onChange }) {
     onChange(prefs);
   }
 
-  function close() { root.classList.remove('on'); }
+  let closeLayer = null;
+  function close() { if (closeLayer) closeLayer(); else root.classList.remove('on'); }
 
   root.addEventListener('change', read);
   root.addEventListener('click', (e) => {
     if (e.target === root || e.target.closest('[data-prefs-close]')) close();
     else if (e.target.closest('[data-prefs-reset]')) { prefs = structuredClone(DEFAULTS); savePrefs(prefs); applyPrefs(prefs); onChange(prefs); draw(); }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('on')) close(); });
 
   return {
-    open() { draw(); root.classList.add('on'); const first = root.querySelector('input,select'); if (first) first.focus(); },
+    open() {
+      prefs = loadPrefs();
+      draw();
+      root.classList.add('on');
+      closeLayer = openLayer(root, { initialFocus: 'input,select', onClose: () => { root.classList.remove('on'); closeLayer = null; } });
+    },
     get: () => prefs,
     // Header theme buttons are an explicit choice, so they switch the automatic theme off.
     disableAutoTheme() { if (!prefs.autoTheme) return; prefs = { ...prefs, autoTheme: false }; savePrefs(prefs); },

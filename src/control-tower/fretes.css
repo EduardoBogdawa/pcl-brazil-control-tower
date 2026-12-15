@@ -62,3 +62,7 @@
   .fr-modes,.fr-calc-grid{grid-template-columns:1fr 1fr}
 }
 @media (prefers-reduced-motion:reduce){.fr-status.on i{animation:none}}
+.cx-ref-note{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.4;font-style:italic}
+.fx-missing{opacity:.6}
+.link-check-off{opacity:.85}
+.bom-loading{opacity:.55;transition:opacity .2s}

@@ -59,48 +59,105 @@ export async function deleteCategory(id: string): Promise<void> {
   if (error) throw error;
 }
 
+// True when the table has never held a row (live or soft-deleted), i.e. it still needs its first seed.
+async function neverSeeded(table: string): Promise<boolean> {
+  const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true });
+  if (error) throw error;
+  return !count;
+}
+
+// Server updated_at of every panel this browser knows about. Saves only succeed while the row still carries
+// this value, so an edit made elsewhere in the meantime is detected instead of silently overwritten.
+const panelVersions = new Map<string, string>();
+
+export class PanelConflictError extends Error {
+  constructor(public panelId: string) {
+    super('panel-conflict');
+    this.name = 'PanelConflictError';
+  }
+}
+
+export function isPanelConflict(e: unknown): boolean {
+  return e instanceof PanelConflictError;
+}
+
 // Returns null when the shared table has never been filled (no rows at all, deleted or not).
 export async function fetchPanels(): Promise<Panel[] | null> {
-  const { data, error } = await supabase.from('ct_panels').select('id, data, created_at, deleted_at');
+  const { data, error } = await supabase.from('ct_panels').select('id, data, created_at, updated_at').is('deleted_at', null);
   if (error) throw error;
-  if (!data || !data.length) return null;
+  if (!data || !data.length) return (await neverSeeded('ct_panels')) ? null : [];
+  panelVersions.clear();
   return data
-    .filter((row) => !row.deleted_at && row.data && typeof row.data === 'object')
-    .map((row) => ({ ...(row.data as Panel), id: row.id, createdAt: row.created_at }));
+    .filter((row) => row.data && typeof row.data === 'object')
+    .map((row) => {
+      panelVersions.set(row.id, row.updated_at);
+      return { ...(row.data as Panel), id: row.id, createdAt: row.created_at };
+    });
 }
 
 function toRow(panel: Panel) {
   // createdAt mirrors the row's own column, so it is kept out of the stored panel data.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { createdAt, ...data } = panel;
-  return { id: panel.id, category: panel.category, data, updated_at: new Date().toISOString() };
+  return { id: panel.id, category: panel.category, data };
 }
 
-export async function savePanel(panel: Panel): Promise<void> {
-  const { error } = await supabase.from('ct_panels').upsert(toRow(panel));
+// Saves of the same panel run one after another, so a quick second edit uses the version the first one produced.
+const saveQueue = new Map<string, Promise<unknown>>();
+
+async function writePanel(panel: Panel): Promise<void> {
+  const row = toRow(panel);
+  const known = panelVersions.get(panel.id);
+  if (!known) {
+    const { data, error } = await supabase.from('ct_panels').insert(row).select('updated_at').maybeSingle();
+    // A duplicate id means the panel already exists on the server under a version this browser never saw.
+    if (error?.code === '23505') throw new PanelConflictError(panel.id);
+    if (error) throw error;
+    if (data) panelVersions.set(panel.id, data.updated_at);
+    return;
+  }
+  const { data, error } = await supabase
+    .from('ct_panels')
+    .update({ category: row.category, data: row.data })
+    .eq('id', panel.id)
+    .eq('updated_at', known)
+    .is('deleted_at', null)
+    .select('updated_at');
   if (error) throw error;
+  if (!data || !data.length) throw new PanelConflictError(panel.id);
+  panelVersions.set(panel.id, data[0].updated_at);
+}
+
+export function savePanel(panel: Panel): Promise<void> {
+  const prev = saveQueue.get(panel.id) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(() => writePanel(panel));
+  saveQueue.set(panel.id, next);
+  const cleanup = () => { if (saveQueue.get(panel.id) === next) saveQueue.delete(panel.id); };
+  next.then(cleanup, cleanup);
+  return next;
 }
 
 export async function deletePanel(id: string): Promise<void> {
   const { error } = await supabase.from('ct_panels').update(deletedNow()).eq('id', id);
   if (error) throw error;
+  panelVersions.delete(id);
 }
 
 // Several visitors may open the app before the first seed finishes; existing rows are left untouched.
 export async function seedPanels(panels: Panel[]): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('ct_panels')
-    .upsert(panels.map(toRow), { onConflict: 'id', ignoreDuplicates: true });
+    .upsert(panels.map(toRow), { onConflict: 'id', ignoreDuplicates: true })
+    .select('id, updated_at');
   if (error) throw error;
+  (data ?? []).forEach((r) => panelVersions.set(r.id, r.updated_at));
 }
 
 export async function fetchTasks(): Promise<Task[] | null> {
-  const { data, error } = await supabase.from('ct_tasks').select(`${TASK_COLUMNS}, deleted_at`);
+  const { data, error } = await supabase.from('ct_tasks').select(TASK_COLUMNS).is('deleted_at', null);
   if (error) throw error;
-  if (!data || !data.length) return null;
-  return data
-    .filter((t) => !t.deleted_at)
-    .map((t) => ({ id: t.id, name: t.name, owner: t.owner, period: t.period, day: t.day, time: t.time }));
+  if (!data || !data.length) return (await neverSeeded('ct_tasks')) ? null : [];
+  return data.map((t) => ({ id: t.id, name: t.name, owner: t.owner, period: t.period, day: t.day, time: t.time }));
 }
 
 export async function createTasks(tasks: Omit<Task, 'id'>[]): Promise<Task[]> {
@@ -286,6 +343,14 @@ export async function uploadAttachment(panelId: string, file: File): Promise<Att
   return { name: file.name.slice(0, 160), path, size: file.size, uploadedAt: new Date().toISOString() };
 }
 
+// Best effort: a file left behind only costs storage, so failures are logged rather than shown.
+export async function removeAttachmentFile(path: string): Promise<void> {
+  const { data, error } = await supabase.storage.from(ATTACHMENT_BUCKET).remove([path]);
+  if (error) throw error;
+  // Storage reports success with an empty list when a policy blocked the delete.
+  if (!data || !data.length) throw new Error('attachment-not-removed');
+}
+
 export function attachmentUrl(path: string, name: string): string {
   return supabase.storage.from(ATTACHMENT_BUCKET).getPublicUrl(path, { download: name }).data.publicUrl;
 }
@@ -379,27 +444,28 @@ const TRASH_TABLE: Record<TrashKind, string> = {
 };
 
 export const TRASH_DAYS = 30;
+const TRASH_LIMIT = 200;
 
 export async function fetchTrash(): Promise<TrashItem[]> {
   const since = new Date(Date.now() - TRASH_DAYS * 86400000).toISOString();
   const [panels, tasks, events, cats] = await Promise.all([
-    supabase.from('ct_panels').select('id, category, data, deleted_at').gte('deleted_at', since),
-    supabase.from('ct_tasks').select('id, name, owner, deleted_at').gte('deleted_at', since),
-    supabase.from('ct_events').select('id, title, start_date, deleted_at').gte('deleted_at', since),
-    supabase.from('ct_categories').select('id, label, deleted_at').gte('deleted_at', since),
+    supabase.from('ct_panels').select('id, category, deleted_at, name:data->>name').gte('deleted_at', since).order('deleted_at', { ascending: false }).limit(TRASH_LIMIT),
+    supabase.from('ct_tasks').select('id, name, owner, deleted_at').gte('deleted_at', since).order('deleted_at', { ascending: false }).limit(TRASH_LIMIT),
+    supabase.from('ct_events').select('id, title, start_date, deleted_at').gte('deleted_at', since).order('deleted_at', { ascending: false }).limit(TRASH_LIMIT),
+    supabase.from('ct_categories').select('id, label, deleted_at').gte('deleted_at', since).order('deleted_at', { ascending: false }).limit(TRASH_LIMIT),
   ]);
   const failed = [panels, tasks, events, cats].find((r) => r.error);
   if (failed?.error) throw failed.error;
   const items: TrashItem[] = [
     ...(panels.data ?? []).map((r) => ({
       kind: 'panel' as const, id: r.id, deleted_at: r.deleted_at,
-      title: String((r.data as Panel | null)?.name ?? r.id), detail: r.category,
+      title: String(r.name ?? r.id), detail: r.category,
     })),
     ...(tasks.data ?? []).map((r) => ({ kind: 'task' as const, id: r.id, title: r.name, detail: r.owner, deleted_at: r.deleted_at })),
     ...(events.data ?? []).map((r) => ({ kind: 'event' as const, id: r.id, title: r.title, detail: r.start_date, deleted_at: r.deleted_at })),
     ...(cats.data ?? []).map((r) => ({ kind: 'category' as const, id: r.id, title: r.label, detail: '', deleted_at: r.deleted_at })),
   ];
-  return items.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
+  return items.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)).slice(0, TRASH_LIMIT);
 }
 
 export async function restoreItem(kind: TrashKind, id: string): Promise<void> {

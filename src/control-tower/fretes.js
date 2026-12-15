@@ -101,9 +101,11 @@ function sideHtml() {
   return '<div class="fr-side">'
     + '<div class="fr-panel"><div class="cx-block-head"><span>' + icon('alert') + esc(tr('ZMRC · São Paulo')) + '</span><small><a href="' + CET_URL + '" target="_blank" rel="noopener noreferrer">CET' + icon('external') + '</a></small></div>'
     + '<div data-zmrc aria-live="polite">' + zmrcHtml(new Date(), '') + '</div>'
-    + '<p class="fr-hint">' + esc(tr('Centro expandido: seg a sex 5h–21h, sáb 10h–14h. VUC é liberado.')) + '</p></div>'
+    + '<p class="fr-hint">' + esc(tr('Centro expandido: seg a sex 5h–21h, sáb 10h–14h. VUC é liberado.')) + '</p>'
+    + '<p class="cx-ref-note">' + esc(tr('Referência revisada em dez/2026')) + '</p></div>'
     + '<div class="fr-panel"><div class="cx-block-head"><span>' + icon('truck') + esc(tr('Capacidade dos veículos')) + '</span><small>' + esc(tr('Valores típicos')) + '</small></div>'
-    + '<ul class="fr-fleet">' + VEHICLES.map((v) => '<li><b>' + esc(v.name) + '</b><span>' + esc(num(v.kg / 1000, 0)) + ' t · ' + v.m3 + ' m³ · ' + v.pallets + ' ' + esc(tr('pallets')) + '</span><small>' + esc(tr(v.note)) + '</small></li>').join('') + '</ul></div>'
+    + '<ul class="fr-fleet">' + VEHICLES.map((v) => '<li><b>' + esc(v.name) + '</b><span>' + esc(num(v.kg / 1000, 0)) + ' t · ' + v.m3 + ' m³ · ' + v.pallets + ' ' + esc(tr('pallets')) + '</span><small>' + esc(tr(v.note)) + '</small></li>').join('') + '</ul>'
+    + '<p class="cx-ref-note">' + esc(tr('Referência revisada em dez/2026')) + '</p></div>'
     + '</div>';
 }
 
@@ -141,8 +143,9 @@ export function bindFretesHub(root) {
   };
   const zmrc = hub.querySelector('[data-zmrc]');
   const paintZmrc = () => { zmrc.innerHTML = zmrcHtml(new Date(), holidayToday()); };
-  const year = new Date().getFullYear();
-  loadHolidays([{ cc: 'BR', region: 'BR-SP' }], [year])
+  // Next year too, so a page left open over New Year still knows Jan 1.
+  const year = Number(todayIn(SP_TZ, new Date()).slice(0, 4));
+  loadHolidays([{ cc: 'BR', region: 'BR-SP' }], [year, year + 1])
     .then((h) => { hol = h; })
     .catch(() => { hol = null; })
     .then(() => { if (zmrc.isConnected) paintZmrc(); });

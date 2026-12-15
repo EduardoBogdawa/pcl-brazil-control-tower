@@ -53,14 +53,17 @@ export function kpiHtml(s) {
     + '</section>';
 }
 
-export function topUsedHtml(stats, dashboards, categoryLabel) {
+// failed: the ranking could not be loaded, so a retry is offered instead of the empty-state hint.
+export function topUsedHtml(stats, dashboards, categoryLabel, failed) {
   const byId = new Map(dashboards.map((d) => [d.id, d]));
   const rows = stats.map((s) => ({ s, d: byId.get(s.panel_id) })).filter((x) => x.d).slice(0, 6);
   const max = rows.length ? rows[0].s.open_count : 1;
   const body = rows.length
     ? '<ol class="top-list">' + rows.map(({ s, d }, i) => '<li style="--accent:' + categoryTint(d.category) + ';--w:' + Math.max(8, Math.round((s.open_count / max) * 100)) + '%;--i:' + i + '"><button type="button" data-top-open="' + esc(d.id) + '"><span class="top-rank">' + String(i + 1).padStart(2, '0') + '</span>' + portalIcon(d)
       + '<span class="top-txt"><b>' + esc(d.name) + '</b><small>' + esc(categoryLabel(d.category)) + '</small></span><span class="top-bar" aria-hidden="true"><i></i></span><span class="top-count">' + s.open_count.toLocaleString(getLang() === 'en' ? 'en-US' : 'pt-BR') + '<small>' + tr(s.open_count === 1 ? 'acesso' : 'acessos') + '</small></span></button></li>').join('') + '</ol>'
-    : '<div class="top-empty">' + icon('trend') + '<span>' + tr('O ranking aparece assim que a equipe começar a abrir os painéis.') + '</span></div>';
+    : failed
+      ? '<div class="top-empty error" role="alert">' + icon('alert') + '<span>' + tr('Não foi possível carregar o ranking.') + '</span><button type="button" class="btn" data-stats-retry>' + tr('Tentar novamente') + '</button></div>'
+      : '<div class="top-empty">' + icon('trend') + '<span>' + tr('O ranking aparece assim que a equipe começar a abrir os painéis.') + '</span></div>';
   return '<details class="top-used"><summary>' + tr('Mais acessados pela equipe') + '<button type="button" class="top-report" data-usage-report>' + icon('activity') + '<span>' + tr('Relatório de uso') + '</span></button></summary><div class="ov-title"><small>' + tr('Ranking compartilhado de aberturas') + '</small></div>' + body + '</details>';
 }
 

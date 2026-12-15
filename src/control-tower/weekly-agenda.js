@@ -1,6 +1,7 @@
 import { tr } from '@/control-tower/i18n';
 import { icon } from '@/control-tower/icons.js';
 import { fetchAgenda, addAgendaItem, removeAgendaItem } from '@/control-tower/store';
+import { openLayer } from '@/control-tower/dialogs.js';
 
 // weekday follows the whiteboard order: 1 = segunda ... 7 = domingo.
 const DAYS = [
@@ -23,6 +24,7 @@ export function createWeeklyAgenda({ esc, showToast, onChange }) {
   function load() {
     if (loading) return;
     loading = true;
+    loadFailed = false;
     fetchAgenda().then((rows) => { items = rows; draw(); onChange(); })
       .catch(() => { loadFailed = true; draw(); onChange(); })
       .finally(() => { loading = false; });
@@ -34,7 +36,7 @@ export function createWeeklyAgenda({ esc, showToast, onChange }) {
 
   function draw() {
     if (!modal.classList.contains('on')) return;
-    if (loadFailed) { board.innerHTML = '<div class="load-state error">' + esc(tr('Não foi possível carregar a agenda. Recarregue a página para tentar novamente.')) + '</div>'; return; }
+    if (loadFailed) { board.innerHTML = '<div class="load-state error"><span>' + esc(tr('Não foi possível carregar a agenda.')) + '</span><button type="button" class="btn" data-agenda-retry>' + esc(tr('Tentar novamente')) + '</button></div>'; return; }
     if (!items) { board.innerHTML = '<div class="load-state">' + esc(tr('Carregando agenda...')) + '</div>'; return; }
     const today = todayWeekday();
     board.innerHTML = DAYS.map((d) => {
@@ -63,26 +65,60 @@ export function createWeeklyAgenda({ esc, showToast, onChange }) {
       .catch(() => { showToast(tr('Não foi possível salvar o item.'), true); btn.disabled = false; });
   });
 
-  board.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-agenda-del]');
-    if (!b) return;
+  function confirmRow(b) {
+    board.querySelectorAll('.agenda-confirm').forEach(cancelRow);
+    const li = b.closest('li');
     const id = b.getAttribute('data-agenda-del');
+    const item = (items || []).find((x) => x.id === id);
+    li.classList.add('confirming');
+    b.hidden = true;
+    const box = document.createElement('span');
+    box.className = 'agenda-confirm';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', tr('Excluir "{0}"?', item ? item.title : ''));
+    box.innerHTML = '<span>' + esc(tr('Excluir?')) + '</span><button type="button" class="agenda-yes" data-agenda-yes="' + esc(id) + '">' + esc(tr('Excluir')) + '</button><button type="button" class="agenda-no" data-agenda-no>' + esc(tr('Cancelar')) + '</button>';
+    li.appendChild(box);
+    box.querySelector('[data-agenda-no]').focus();
+  }
+
+  function cancelRow(box) {
+    const li = box.closest('li');
+    box.remove();
+    if (!li) return;
+    li.classList.remove('confirming');
+    const x = li.querySelector('[data-agenda-del]');
+    if (x) { x.hidden = false; return x; }
+    return null;
+  }
+
+  board.addEventListener('click', (e) => {
+    if (e.target.closest('[data-agenda-retry]')) { load(); draw(); return; }
+    const del = e.target.closest('[data-agenda-del]');
+    if (del) { confirmRow(del); return; }
+    const no = e.target.closest('[data-agenda-no]');
+    if (no) { const x = cancelRow(no.closest('.agenda-confirm')); if (x) x.focus(); return; }
+    const b = e.target.closest('[data-agenda-yes]');
+    if (!b) return;
+    const id = b.getAttribute('data-agenda-yes');
     b.disabled = true;
     removeAgendaItem(id)
       .then(() => { items = items.filter((x) => x.id !== id); draw(); onChange(); })
       .catch(() => { showToast(tr('Não foi possível remover o item.'), true); b.disabled = false; });
   });
 
-  const close = () => modal.classList.remove('on');
+  let closeLayer = null;
+  const close = () => { if (closeLayer) closeLayer(); else modal.classList.remove('on'); };
   document.getElementById('agendaClose').onclick = close;
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
   return {
     open() {
       modal.classList.add('on');
-      if (!items && !loadFailed) load();
+      if (!items && !loading) load();
       draw();
+      if (!closeLayer) closeLayer = openLayer(modal, {
+        onEscape: () => { const box = board.querySelector('.agenda-confirm'); if (!box) return close(); const x = cancelRow(box); if (x) x.focus(); },
+        onClose: () => { modal.classList.remove('on'); closeLayer = null; } });
     },
     // null while loading (starts a fetch), false if loading failed.
     today() {

@@ -1,16 +1,27 @@
 import { icon } from '@/control-tower/icons.js';
 import { tr, getLang } from '@/control-tower/i18n';
 import { todayIso } from '@/control-tower/insights.js';
+import { openLayer } from '@/control-tower/dialogs.js';
+import { readUserItem, writeUserItem } from '@/control-tower/user-storage.js';
 
-// Read marks are personal, so they stay in this browser; ids embed the date so daily alerts come back each day.
+// Read marks are personal, so they stay in this browser per user; ids embed the date so daily alerts come back each day.
+// Stored as {id: markedAt}; marks expire by age, never because an alert is momentarily missing while data loads.
 const READ_KEY = 'ct-alerts-read';
+const READ_TTL = 60 * 864e5;
+const READ_MAX = 300;
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function loadRead() {
-  try { const v = JSON.parse(localStorage.getItem(READ_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  const out = new Map();
+  try {
+    const v = JSON.parse(readUserItem(READ_KEY) || '{}');
+    if (Array.isArray(v)) v.forEach((id) => { if (typeof id === 'string') out.set(id, Date.now()); });
+    else if (v && typeof v === 'object') Object.keys(v).forEach((id) => { if (Number.isFinite(v[id])) out.set(id, v[id]); });
+  } catch { /* corrupt */ }
+  return out;
 }
 
 function minutesOf(t) {
@@ -48,7 +59,7 @@ export function buildAlerts(s, { timeLabel, calendarCategory, taskCategory, cmCa
   });
   s.fresh.forEach((d) => out.push({ id: 'new:' + d.id, tone: 'ok', ico: 'plus', title: tr('Novo painel: {0}', d.name), detail: tr('Adicionado em {0}', new Date(d.createdAt).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'pt-BR')), panel: d.id }));
   if (s.pending.length) {
-    out.push({ id: 'pending:' + s.pending.length + ':' + today, tone: 'warn', ico: 'link', title: tr(s.pending.length === 1 ? '{0} painel sem link' : '{0} painéis sem link', s.pending.length), detail: tr('Configure os links para que todos consigam abrir'), pending: true });
+    out.push({ id: 'pending:' + today, tone: 'warn', ico: 'link', title: tr(s.pending.length === 1 ? '{0} painel sem link' : '{0} painéis sem link', s.pending.length), detail: tr('Configure os links para que todos consigam abrir'), pending: true });
   }
   return out;
 }
@@ -67,12 +78,15 @@ export function createNotifications(button, getAlerts, handlers) {
   button.setAttribute('aria-expanded', 'false');
 
   function saveRead() {
-    const ids = new Set(alerts.map((a) => a.id));
-    read = read.filter((id) => ids.has(id));
-    try { localStorage.setItem(READ_KEY, JSON.stringify(read.slice(-200))); } catch { /* optional */ }
+    const cutoff = Date.now() - READ_TTL;
+    const keep = Array.from(read.entries()).filter(([, t]) => t >= cutoff).sort((a, b) => b[1] - a[1]).slice(0, READ_MAX);
+    read = new Map(keep);
+    writeUserItem(READ_KEY, JSON.stringify(Object.fromEntries(keep)));
   }
 
-  function unread() { return alerts.filter((a) => read.indexOf(a.id) === -1); }
+  function isRead(id) { return read.has(id); }
+
+  function unread() { return alerts.filter((a) => !isRead(a.id)); }
 
   function badge() {
     const n = unread().length;
@@ -89,7 +103,7 @@ export function createNotifications(button, getAlerts, handlers) {
 
   function draw() {
     const list = alerts.length
-      ? '<ul>' + alerts.map((a, i) => '<li class="alert-item tone-' + a.tone + (read.indexOf(a.id) === -1 ? ' unread' : '') + '" style="--i:' + i + '"><button type="button" data-alert="' + i + '"><span class="alert-ico">' + icon(a.ico) + '</span><span class="alert-txt"><b>' + esc(a.title) + '</b><small>' + esc(a.detail) + '</small></span></button></li>').join('') + '</ul>'
+      ? '<ul>' + alerts.map((a, i) => '<li class="alert-item tone-' + a.tone + (isRead(a.id) ? '' : ' unread') + '" style="--i:' + i + '"><button type="button" data-alert="' + i + '"><span class="alert-ico">' + icon(a.ico) + '</span><span class="alert-txt"><b>' + esc(a.title) + '</b><small>' + esc(a.detail) + '</small></span></button></li>').join('') + '</ul>'
       : '<div class="alerts-empty">' + icon('check') + '<b>' + tr('Tudo em dia') + '</b><small>' + tr('Nenhum aviso no momento.') + '</small></div>';
     pop.innerHTML = '<header><div><b>' + tr('Avisos') + '</b><small>' + tr(unread().length === 1 ? '{0} não lido' : '{0} não lidos', unread().length) + '</small></div>' + (unread().length ? '<button type="button" class="link-btn" data-alert-all>' + tr('Marcar todos como lidos') + '</button>' : '') + '</header>' + list;
   }
@@ -102,18 +116,27 @@ export function createNotifications(button, getAlerts, handlers) {
     pop.style.left = Math.round(Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12))) + 'px';
   }
 
-  function close() { pop.classList.remove('on'); button.setAttribute('aria-expanded', 'false'); }
+  let closeLayer = null;
 
-  function open() { refresh(); draw(); place(); pop.classList.add('on'); button.setAttribute('aria-expanded', 'true'); }
+  function hide() { pop.classList.remove('on'); button.setAttribute('aria-expanded', 'false'); closeLayer = null; }
 
-  function markRead(id) { if (read.indexOf(id) === -1) read.push(id); saveRead(); badge(); }
+  function close() { if (closeLayer) closeLayer(); else hide(); }
+
+  function open() {
+    refresh(); draw(); place(); pop.classList.add('on'); button.setAttribute('aria-expanded', 'true');
+    closeLayer = openLayer(pop, { onClose: hide, initialFocus: '[data-alert-all],[data-alert]' });
+  }
+
+  function mark(id) { if (!isRead(id)) read.set(id, Date.now()); }
+
+  function markRead(id) { mark(id); saveRead(); badge(); }
 
   function refresh() { alerts = getAlerts(); badge(); }
 
   button.addEventListener('click', (e) => { e.stopPropagation(); if (pop.classList.contains('on')) close(); else open(); });
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (e.target.closest('[data-alert-all]')) { alerts.forEach((a) => { if (read.indexOf(a.id) === -1) read.push(a.id); }); saveRead(); badge(); draw(); return; }
+    if (e.target.closest('[data-alert-all]')) { alerts.forEach((a) => mark(a.id)); saveRead(); badge(); draw(); const f = pop.querySelector('[data-alert]'); if (f) f.focus(); return; }
     const b = e.target.closest('[data-alert]');
     if (!b) return;
     const a = alerts[+b.getAttribute('data-alert')];
@@ -125,8 +148,7 @@ export function createNotifications(button, getAlerts, handlers) {
     else if (a.panel) handlers.openPanel(a.panel);
     else if (a.pending) handlers.openPending();
   });
-  document.addEventListener('click', close);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', () => { if (pop.classList.contains('on')) close(); });
   window.addEventListener('resize', () => { if (pop.classList.contains('on')) place(); });
 
   return { refresh, open, unreadCount: () => unread().length };

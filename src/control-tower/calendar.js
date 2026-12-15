@@ -1,6 +1,7 @@
 import { tr, getLang } from '@/control-tower/i18n';
 import { icon, portalIcon } from '@/control-tower/icons.js';
 import { fetchEvents, saveEvent, deleteEvent } from '@/control-tower/store';
+import { openLayer } from '@/control-tower/dialogs.js';
 
 export const CALENDAR_CATEGORY = 'Calendário';
 
@@ -21,6 +22,8 @@ function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + p
 function parse(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function hhmm(t) { return t ? t.slice(0, 5) : ''; }
 function locale() { return getLang() === 'en' ? 'en-US' : 'pt-BR'; }
+function daysIn(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 
 // Recurring events are stored once and expanded per visible day.
 function occursOn(ev, day) {
@@ -31,8 +34,9 @@ function occursOn(ev, day) {
     case 'daily': return true;
     case 'weekdays': return day.getDay() !== 0 && day.getDay() !== 6;
     case 'weekly': return day.getDay() === start.getDay();
-    case 'monthly': return day.getDate() === start.getDate();
-    case 'yearly': return day.getDate() === start.getDate() && day.getMonth() === start.getMonth();
+    // Days 29-31 fall on the last day of shorter months; Feb 29 falls on Feb 28 in non-leap years.
+    case 'monthly': return day.getDate() === Math.min(start.getDate(), daysIn(day));
+    case 'yearly': return day.getMonth() === start.getMonth() && day.getDate() === Math.min(start.getDate(), daysIn(day));
     default: return iso(day) === ev.start_date;
   }
 }
@@ -51,6 +55,9 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
   let mode = 'month';
   let viewing = null;
   let dayOpen = null;
+  let focusKey = null;
+  let formSnap = '';
+  const closers = new Map();
 
   const $ = (id) => document.getElementById(id);
   const formModal = $('eventModal');
@@ -61,6 +68,34 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
   const participants = createTagInput($('evParticipants'));
 
   function eventsOn(day) { return (events || []).filter((ev) => occursOn(ev, day)).sort(byTime); }
+
+  // dateKey -> sorted events for every day in [from, to], built once per render.
+  function indexRange(from, to) {
+    const map = new Map();
+    const push = (k, ev) => { const l = map.get(k); if (l) l.push(ev); else map.set(k, [ev]); };
+    (events || []).forEach((ev) => {
+      const start = parse(ev.start_date);
+      const until = ev.recurrence_until ? parse(ev.recurrence_until) : null;
+      if (!Object.prototype.hasOwnProperty.call(RECURRENCE, ev.recurrence) || ev.recurrence === 'none') {
+        if (start >= from && start <= to && !(until && start > until)) push(ev.start_date, ev);
+        return;
+      }
+      const end = until && until < to ? until : to;
+      for (let d = start > from ? start : from; d <= end; d = addDays(d, 1)) if (occursOn(ev, d)) push(iso(d), ev);
+    });
+    map.forEach((l) => l.sort(byTime));
+    return map;
+  }
+
+  function show(m, opts) {
+    m.classList.add('on');
+    closers.set(m, openLayer(m, { ...opts, onClose: () => { closers.delete(m); m.classList.remove('on'); } }));
+  }
+
+  function hide(m) {
+    const c = closers.get(m);
+    if (c) c(); else m.classList.remove('on');
+  }
 
   function knownPeople() {
     const set = new Set(DEFAULT_PEOPLE);
@@ -79,22 +114,29 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     const today = iso(new Date());
     const fmtMonth = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(first);
     const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2024, 8, 1 + i)));
+    const map = indexRange(gridStart, addDays(gridStart, 41));
+    const sameMonth = (k) => k && parse(k).getMonth() === first.getMonth() && parse(k).getFullYear() === first.getFullYear();
+    const active = sameMonth(focusKey) ? focusKey : sameMonth(today) ? today : iso(first);
     let monthCount = 0;
     let cells = '';
     for (let i = 0; i < 42; i++) {
-      const day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+      const day = addDays(gridStart, i);
+      const key = iso(day);
       const inMonth = day.getMonth() === first.getMonth();
-      const list = eventsOn(day);
+      const list = map.get(key) || [];
       if (inMonth) monthCount += list.length;
       const more = list.length - MAX_PER_CELL;
-      cells += '<div class="cal-cell' + (inMonth ? '' : ' out') + (iso(day) === today ? ' today' : '') + (day.getDay() === 0 || day.getDay() === 6 ? ' weekend' : '') + '" data-new="' + iso(day) + '" role="gridcell" aria-label="' + esc(day.toLocaleDateString(locale(), { day: 'numeric', month: 'long' })) + '">'
+      const label = longDate(key) + (list.length ? ' · ' + tr(list.length === 1 ? '{0} evento' : '{0} eventos', list.length) : '');
+      if (i % 7 === 0) cells += '<div class="cal-row" role="row">';
+      cells += '<div class="cal-cell' + (inMonth ? '' : ' out') + (key === today ? ' today' : '') + (day.getDay() === 0 || day.getDay() === 6 ? ' weekend' : '') + '" data-new="' + key + '" role="gridcell" tabindex="' + (key === active ? '0' : '-1') + '"' + (key === today ? ' aria-current="date"' : '') + ' aria-label="' + esc(label) + '">'
         + '<div class="cal-events">' + list.slice(0, MAX_PER_CELL).map((ev) => chip(ev, day)).join('')
-        + (more > 0 ? '<button type="button" class="cal-more" data-more="' + iso(day) + '">' + tr('+{0} mais', more) + '</button>' : '') + '</div>'
-        + '<span class="cal-num">' + day.getDate() + '</span></div>';
+        + (more > 0 ? '<button type="button" class="cal-more" data-more="' + key + '">' + tr('+{0} mais', more) + '</button>' : '') + '</div>'
+        + '<span class="cal-num" aria-hidden="true">' + day.getDate() + '</span></div>';
+      if (i % 7 === 6) cells += '</div>';
     }
     return linksHtml() + '<section class="calendar">'
       + headHtml(cap(fmtMonth), tr(monthCount === 1 ? '{0} evento no mês' : '{0} eventos no mês', monthCount))
-      + '<div class="cal-grid" role="grid"><div class="cal-week" role="row">' + weekdays.map((w, i) => '<span class="' + (i === 0 || i === 6 ? 'weekend' : '') + '">' + esc(w.charAt(0).toUpperCase() + w.slice(1)) + '</span>').join('') + '</div>'
+      + '<div class="cal-grid" role="grid" aria-label="' + esc(cap(fmtMonth)) + '"><div class="cal-week" role="row">' + weekdays.map((w, i) => '<span role="columnheader" class="' + (i === 0 || i === 6 ? 'weekend' : '') + '">' + esc(w.charAt(0).toUpperCase() + w.slice(1)) + '</span>').join('') + '</div>'
       + '<div class="cal-days">' + cells + '</div></div></section>';
   }
 
@@ -123,6 +165,7 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     const y = cursor.getFullYear();
     const today = iso(new Date());
     const initials = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(new Date(2024, 8, 1 + i)));
+    const map = indexRange(new Date(y, 0, 1), new Date(y, 11, 31));
     let yearCount = 0;
     let months = '';
     for (let m = 0; m < 12; m++) {
@@ -132,9 +175,9 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
       let cells = '<span class="yr-blank"></span>'.repeat(first.getDay());
       for (let d = 1; d <= days; d++) {
         const day = new Date(y, m, d);
-        const list = eventsOn(day);
+        const list = map.get(iso(day)) || [];
         monthCount += list.length;
-        const label = day.toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) + (list.length ? ' · ' + tr(list.length === 1 ? '{0} evento' : '{0} eventos', list.length) : '');
+        const label = longDate(iso(day)) + (list.length ? ' · ' + tr(list.length === 1 ? '{0} evento' : '{0} eventos', list.length) : '');
         const dots = list.slice(0, 3).map((ev) => '<i style="--ev:' + esc(ev.color) + '"></i>').join('');
         cells += '<button type="button" class="yr-day' + (list.length ? ' has' : '') + (iso(day) === today ? ' today' : '') + '"' + (list.length ? ' style="--ev:' + esc(list[0].color) + '"' : '') + ' data-yday="' + iso(day) + '" aria-label="' + esc(label) + '" title="' + esc(list.map((ev) => ev.title).join(' · ') || label) + '"><b>' + d + '</b>' + (dots ? '<span class="yr-dots">' + dots + '</span>' : '') + '</button>';
       }
@@ -149,7 +192,11 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
   function render(target) {
     if (target) host = target;
     if (!host) return;
-    if (loadFailed) { host.innerHTML = '<div class="load-state error">' + tr('Não foi possível carregar o calendário. Recarregue a página para tentar novamente.') + '</div>'; return; }
+    if (loadFailed) {
+      host.innerHTML = '<div class="load-state error"><span>' + tr('Não foi possível carregar o calendário.') + '</span><button type="button" class="btn" data-cal-retry>' + tr('Tentar novamente') + '</button></div>';
+      host.querySelector('[data-cal-retry]').onclick = () => { loadFailed = false; events = null; render(); };
+      return;
+    }
     if (!events) { host.innerHTML = '<div class="load-state">' + tr('Carregando calendário...') + '</div>'; load(); return; }
     host.innerHTML = mode === 'year' ? yearHtml() : monthHtml();
     bind();
@@ -180,7 +227,45 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     });
     host.querySelectorAll('[data-ev]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); openView(b.getAttribute('data-ev'), b.getAttribute('data-day')); }; });
     host.querySelectorAll('[data-more]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); openDay(b.getAttribute('data-more')); }; });
-    host.querySelectorAll('[data-new]').forEach((c) => { c.onclick = () => openForm(null, c.getAttribute('data-new')); });
+    host.querySelectorAll('[data-new]').forEach((c) => {
+      c.onclick = () => openForm(null, c.getAttribute('data-new'));
+      c.onfocus = () => { focusKey = c.getAttribute('data-new'); };
+    });
+    host.onkeydown = onGridKey;
+  }
+
+  // Roving focus between month cells: arrows move by day/week, Home/End to week edges, PageUp/PageDown by month.
+  function onGridKey(e) {
+    const cell = e.target;
+    if (!cell.matches || !cell.matches('[data-new]')) return;
+    const d = parse(cell.getAttribute('data-new'));
+    let next = null;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openForm(null, iso(d)); return; }
+    const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (steps[e.key]) next = addDays(d, steps[e.key]);
+    else if (e.key === 'Home') next = addDays(d, -d.getDay());
+    else if (e.key === 'End') next = addDays(d, 6 - d.getDay());
+    else if (e.key === 'PageUp' || e.key === 'PageDown') {
+      const m = new Date(d.getFullYear(), d.getMonth() + (e.key === 'PageUp' ? -1 : 1), 1);
+      next = new Date(m.getFullYear(), m.getMonth(), Math.min(d.getDate(), daysIn(m)));
+    }
+    if (!next) return;
+    e.preventDefault();
+    focusDay(next);
+  }
+
+  function focusDay(d) {
+    focusKey = iso(d);
+    let target = host.querySelector('[data-new="' + focusKey + '"]');
+    if (!target || target.classList.contains('out')) {
+      cursor = new Date(d.getFullYear(), d.getMonth(), 1);
+      render();
+      target = host.querySelector('[data-new="' + focusKey + '"]');
+    }
+    if (!target) return;
+    host.querySelectorAll('[data-new][tabindex="0"]').forEach((c) => c.setAttribute('tabindex', '-1'));
+    target.setAttribute('tabindex', '0');
+    target.focus();
   }
 
   function longDate(s) { return parse(s).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -197,9 +282,8 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
       + '<div class="ev-people"><h4>' + tr('Owners') + '</h4><div>' + people(ev.owners, 'owner') + '</div></div>'
       + '<div class="ev-people"><h4>' + tr('Participantes') + '</h4><div>' + people(ev.participants, 'part') + '</div></div>'
       + (ev.description ? '<div class="ev-desc"><h4>' + tr('Descrição') + '</h4><p>' + esc(ev.description) + '</p></div>' : '');
-    dayModal.classList.remove('on');
-    viewModal.classList.add('on');
-    $('evViewEdit').focus();
+    hide(dayModal);
+    show(viewModal, { initialFocus: '#evViewEdit' });
   }
 
   function openDay(s) {
@@ -207,7 +291,7 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     $('dayModalTitle').textContent = longDate(s);
     $('dayModalList').innerHTML = eventsOn(parse(s)).map((ev) => '<button type="button" class="day-item" style="--ev:' + esc(ev.color) + '" data-ev="' + esc(ev.id) + '"><span class="ev-dot"></span><b>' + esc(ev.title) + '</b><small>' + esc(timeRange(ev)) + '</small></button>').join('');
     $('dayModalList').querySelectorAll('[data-ev]').forEach((b) => { b.onclick = () => openView(b.getAttribute('data-ev'), s); });
-    dayModal.classList.add('on');
+    show(dayModal, { initialFocus: '#dayModalList [data-ev]' });
   }
 
   function renderColors(selected) {
@@ -239,11 +323,42 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     participants.set(ev ? ev.participants : []);
     renderColors(ev ? ev.color.toUpperCase() : COLORS[0]);
     syncTimeFields();
-    viewModal.classList.remove('on');
-    dayModal.classList.remove('on');
-    formModal.classList.add('on');
-    $('evTitle').focus();
+    hideDiscard();
+    formSnap = formState();
+    hide(viewModal);
+    hide(dayModal);
+    show(formModal, { initialFocus: '#evTitle', onEscape: requestCloseForm });
   }
+
+  function formState() {
+    return JSON.stringify(readForm()) + '|' + Array.from(form.querySelectorAll('.tag-input input'), (i) => i.value.trim()).join('|');
+  }
+
+  // Escape or a backdrop click on an edited form asks before throwing the changes away.
+  const discardBar = document.createElement('div');
+  discardBar.className = 'discard-bar';
+  discardBar.hidden = true;
+  discardBar.setAttribute('role', 'group');
+  form.querySelector('.dialog-actions').before(discardBar);
+
+  function hideDiscard() { discardBar.hidden = true; discardBar.innerHTML = ''; }
+
+  function requestCloseForm() {
+    if (!discardBar.hidden) { hideDiscard(); $('evTitle').focus(); return; }
+    if (formState() === formSnap) { hide(formModal); return; }
+    discardBar.innerHTML = '<span id="evDiscardMsg">' + tr('Descartar alterações?') + '</span><button type="button" class="btn" data-discard="keep">' + tr('Continuar editando') + '</button><button type="button" class="btn primary" data-discard="drop">' + tr('Descartar') + '</button>';
+    discardBar.setAttribute('aria-labelledby', 'evDiscardMsg');
+    discardBar.hidden = false;
+    discardBar.querySelector('[data-discard=keep]').focus();
+  }
+
+  discardBar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-discard]');
+    if (!b) return;
+    const drop = b.getAttribute('data-discard') === 'drop';
+    hideDiscard();
+    if (drop) hide(formModal); else $('evTitle').focus();
+  });
 
   function readForm() {
     const allDay = $('evAllDay').checked;
@@ -286,7 +401,7 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
     $('eventError').textContent = '';
     saveEvent(data, id || undefined).then((saved) => {
       events = id ? events.map((x) => (x.id === id ? saved : x)) : events.concat(saved);
-      formModal.classList.remove('on');
+      hide(formModal);
       const d = parse(saved.start_date);
       if (!id) cursor = new Date(d.getFullYear(), d.getMonth(), 1);
       onChange();
@@ -296,21 +411,20 @@ export function createCalendar({ esc, showToast, confirmAction, onChange, openAg
 
   $('evAllDay').onchange = syncTimeFields;
   $('evRecurrence').onchange = syncTimeFields;
-  $('eventCancel').onclick = () => formModal.classList.remove('on');
-  $('evViewClose').onclick = () => viewModal.classList.remove('on');
+  $('eventCancel').onclick = () => hide(formModal);
+  $('evViewClose').onclick = () => hide(viewModal);
   $('evViewEdit').onclick = () => { if (viewing) openForm(viewing); };
   $('evViewDelete').onclick = () => {
     const ev = viewing;
     if (!ev) return;
-    viewModal.classList.remove('on');
+    hide(viewModal);
     confirmAction(tr('Excluir evento'), tr(ev.recurrence !== 'none' ? 'Excluir "{0}" e todas as suas repetições?' : 'Excluir o evento "{0}"?', ev.title), () => {
       deleteEvent(ev.id).then(() => { events = events.filter((x) => x.id !== ev.id); onChange(); showToast(tr('Evento excluído.')); }).catch(() => showToast(tr('Não foi possível excluir o evento.'), true));
     });
   };
-  $('dayModalClose').onclick = () => dayModal.classList.remove('on');
+  $('dayModalClose').onclick = () => hide(dayModal);
   $('dayModalAdd').onclick = () => openForm(null, dayOpen);
-  [formModal, viewModal, dayModal].forEach((m) => { m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') [formModal, viewModal, dayModal].forEach((m) => m.classList.remove('on')); });
+  [formModal, viewModal, dayModal].forEach((m) => { m.addEventListener('click', (e) => { if (e.target === m) { if (m === formModal) requestCloseForm(); else hide(m); } }); });
 
   return {
     render,

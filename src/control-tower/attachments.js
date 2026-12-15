@@ -1,6 +1,6 @@
 import { tr, getLang } from '@/control-tower/i18n';
 import { icon } from '@/control-tower/icons.js';
-import { uploadAttachment, attachmentUrl, attachmentExt, ATTACHMENT_TYPES, ATTACHMENT_MAX_BYTES } from '@/control-tower/store';
+import { uploadAttachment, removeAttachmentFile, attachmentUrl, attachmentExt, ATTACHMENT_TYPES, ATTACHMENT_MAX_BYTES } from '@/control-tower/store';
 
 const $ = (id) => document.getElementById(id);
 const KINDS = { ppt: 'ppt', pptx: 'ppt', ppsx: 'ppt', pdf: 'pdf', doc: 'doc', docx: 'doc', xls: 'xls', xlsx: 'xls', csv: 'xls' };
@@ -47,6 +47,10 @@ export function createAttachments({ findPanel, persist }) {
     status.classList.toggle('error', !!isError);
   }
 
+  function discard(path) {
+    removeAttachmentFile(path).catch((e) => console.error('attachment file cleanup failed', e));
+  }
+
   function draw() {
     const d = findPanel(panelId);
     const items = (d && d.attachments) || [];
@@ -56,10 +60,17 @@ export function createAttachments({ findPanel, persist }) {
         const p = findPanel(panelId);
         const a = p && p.attachments[Number(b.getAttribute('data-attach-remove'))];
         if (!a || !window.confirm(tr('Remover "{0}" deste painel?', a.name))) return;
+        const id = panelId;
         p.attachments = p.attachments.filter((x) => x !== a);
-        persist(p);
         draw();
-        say(tr('Anexo removido.'));
+        say(tr('Removendo anexo...'));
+        persist(p).then((ok) => {
+          // The file is only deleted once no saved panel points to it anymore.
+          if (ok) discard(a.path);
+          if (panelId !== id) return;
+          draw();
+          say(ok ? tr('Anexo removido.') : tr('Não foi possível remover o anexo. Tente novamente.'), !ok);
+        });
       };
     });
   }
@@ -75,17 +86,24 @@ export function createAttachments({ findPanel, persist }) {
     add.disabled = true;
     add.classList.add('busy');
     say(tr('Enviando {0}...', file.name));
+    let uploaded = null;
     try {
-      const a = await uploadAttachment(id, file);
+      uploaded = await uploadAttachment(id, file);
       const p = findPanel(id);
       if (!p) throw new Error('panel-missing');
-      p.attachments = (p.attachments || []).concat(a);
-      persist(p);
+      p.attachments = (p.attachments || []).concat(uploaded);
       if (panelId === id) draw();
-      say(tr('Arquivo anexado. Todos que abrirem este painel podem baixá-lo.'));
+      const ok = await persist(p);
+      if (!ok) throw new Error('panel-save-failed');
+      if (panelId === id) say(tr('Arquivo anexado. Todos que abrirem este painel podem baixá-lo.'));
     } catch (e) {
       console.error('attachment upload failed', e);
-      say(tr('Não foi possível anexar o arquivo. Verifique a conexão e tente novamente.'), true);
+      // The panel does not reference the file, so it would only be an orphan in storage.
+      if (uploaded) discard(uploaded.path);
+      if (panelId === id) {
+        draw();
+        say(tr('Não foi possível anexar o arquivo. Verifique a conexão e tente novamente.'), true);
+      }
     } finally {
       add.disabled = false;
       add.classList.remove('busy');

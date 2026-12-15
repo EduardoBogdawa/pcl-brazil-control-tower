@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { LogOut, UserRound } from 'lucide-react';
 import markup from '@/control-tower/markup.html?raw';
 import { initControlTower } from '@/control-tower/legacy-app.js';
+import { setStorageUser } from '@/control-tower/user-storage.js';
 import type { Session } from '@/auth/AuthGate';
 import '@/control-tower/control-tower.css';
 import '@/control-tower/control-tower-fx.css';
@@ -19,10 +20,12 @@ function App({ session }: { session: Session }) {
     if (!el || el.dataset.ready) return;
     el.dataset.ready = '1';
     el.innerHTML = markup;
+    setStorageUser(session.user.username);
     initControlTower();
     const slot = document.createElement('div');
     el.querySelector('.top .actions')?.prepend(slot);
     setUserSlot(slot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { user } = session;
